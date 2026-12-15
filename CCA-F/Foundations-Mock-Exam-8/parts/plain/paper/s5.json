@@ -1,0 +1,1022 @@
+{
+ "scenarios": [
+  {
+   "id": "s5",
+   "title": "Scenario 5 — Claude Code for Continuous Integration",
+   "domains": "D3 · D4 · D2",
+   "brief": "A freight-logistics company runs Claude Code in <b>GitLab CI</b> on a Python and Go monorepo. It has four jobs: a merge-request review that posts inline comments, a flaky-test fixer, nightly test generation for new services, and a weekly licence audit. The review job uses an MCP server for service lookup and code search. <code>CLAUDE.md</code> and <code>.claude/</code> are committed."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s5-01",
+   "sid": "s5",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.6 Turn and budget limits",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The merge-request review job sometimes loops on large changes and runs up a big bill. Last week one run went on for hours before anyone noticed. The team wants Claude Code itself to stop a run that goes on too long or costs too much. What should they add to the job?",
+   "options": [
+    {
+     "t": "Give the CI job a hard timeout so the runner cancels long runs.",
+     "why": "Works, but stops it from outside. The runner cancels the job, and it says nothing about spend. The team wants Claude Code itself to stop.",
+     "trap": "stops it from outside"
+    },
+    {
+     "t": "Tell the reviewer in the prompt to stop after about twenty tool calls.",
+     "why": "Works, but only usually works. A prompt line is a request, and a looping run may not follow it.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Set <code>--max-turns</code> and <code>--max-budget-usd</code> on the job's <code>claude -p</code> command.",
+     "why": "Best. These flags cap the turns and the spend, so Claude Code itself stops the run when either limit is hit."
+    },
+    {
+     "t": "Set a spend alert on the account that emails the team when it trips.",
+     "why": "Works, but reports instead of stopping. Someone still has to read the email and cancel the run.",
+     "trap": "delays or hides the problem"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "The team wants Claude Code itself to stop a run that goes on too long or costs too much.",
+   "explanation": "Claude Code has flags that cap the number of agentic turns and the spend of a non-interactive run. A runner timeout or an alert acts from outside, and a prompt line is only a request.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: The team wants Claude Code itself to stop a run that goes on too long or costs too much.",
+    "answer": "A helper keeps working and the bill keeps growing. You want the helper to have a built-in stop button, not a guard who pulls the plug from outside. The flags <code>--max-turns</code> and <code>--max-budget-usd</code> are that button. <b>Rule: a run that must stop itself gets turn and budget flags.</b>",
+    "options": [
+     "A guard outside cancels the job. It works, but the helper did not stop itself.",
+     "Asking nicely in the prompt. A looping helper may ignore it.",
+     "Correct. Two flags on the command: a turn cap and a spend cap.",
+     "A loud alarm. Someone still has to walk over and stop it."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>any limit on the job is the same</b>. Where the limit sits matters. A runner timeout, an alert and a prompt line all act from outside or as a request. Turn and budget flags are limits <b>inside</b> the Claude Code run.",
+    "diagram": "claude -p ... --max-turns N\n              --max-budget-usd X\n  run hits a cap -> Claude Code stops\nrunner timeout -> job killed from outside\nspend alert    -> a person must act",
+    "mapTitle": "How do you cap a CI run?",
+    "map": {
+     "head": [
+      "Limit",
+      "Where it acts",
+      "Result"
+     ],
+     "rows": [
+      [
+       "<code>--max-turns</code>",
+       "Inside Claude Code",
+       "Stops after N turns"
+      ],
+      [
+       "<code>--max-budget-usd</code>",
+       "Inside Claude Code",
+       "Stops at the spend cap"
+      ],
+      [
+       "Runner timeout",
+       "Outside, in CI",
+       "Cancels the whole job"
+      ],
+      [
+       "Prompt line",
+       "In the request",
+       "May not be followed"
+      ],
+      [
+       "Spend alert",
+       "On the account",
+       "Tells a person; does not stop"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The merge-request review job sometimes loops on large changes and runs up a big bill",
+      "means": "A loop plus a bill: both turns and spend need a cap."
+     },
+     {
+      "quote": "The team wants Claude Code itself to stop a run that goes on too long or costs too much",
+      "means": "The decider. A timeout (<b>[[0]]</b>) or alert (<b>[[3]]</b>) acts from outside, and a prompt line (<b>[[1]]</b>) is only a request."
+     }
+    ],
+    "rule": "Set turn and budget caps with <code>--max-turns</code> and <code>--max-budget-usd</code> so Claude Code stops its own run.",
+    "guide": {
+     "obj": "3.6 Integrate Claude Code into CI/CD",
+     "quote": "`-p` / `--print` = non-interactive mode (no input hang)."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-02",
+   "sid": "s5",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.6 REVIEW.md for review-only rules",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "The review job keeps commenting on generated code under <code>gen/</code> and misses missing database migrations. The team wants to tune what the review flags and skips. Developers' normal coding sessions should not carry these rules. Where should the review rules go?",
+   "options": [
+    {
+     "t": "A new section headed Code review in the project <code>CLAUDE.md</code>.",
+     "why": "Works, but wrong home. CLAUDE.md loads in every session, so coding sessions would carry review rules too.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "A <code>REVIEW.md</code> file in the repository, holding only the review rules.",
+     "why": "Best. REVIEW.md holds repository instructions for code review only, so coding sessions are left alone."
+    },
+    {
+     "t": "The review job's <code>-p</code> prompt text, edited in the pipeline file.",
+     "why": "Works, but buried in the pipeline. The rules hide in a CI file where reviewers and developers rarely look.",
+     "trap": "hard to find and maintain"
+    },
+    {
+     "t": "A project skill that the review job calls by name before it reviews.",
+     "why": "Works, but overbuilt. A skill adds a step and a file type for what one plain instructions file can hold.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "Developers' normal coding sessions should not carry these rules.",
+   "explanation": "REVIEW.md is the repository file for code review instructions only. CLAUDE.md applies to all work, so review-only rules there leak into coding sessions.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Developers' normal coding sessions should not carry these rules.",
+    "answer": "Imagine one rule sheet for the whole team and another sheet only for the person marking pull requests. <code>CLAUDE.md</code> is the whole-team sheet. <code>REVIEW.md</code> is the marker's sheet. <b>Rule: rules for review only go in REVIEW.md.</b>",
+    "options": [
+     "The whole-team sheet. Everyone reads the marking rules, even people who are not marking.",
+     "Correct. The marker's own sheet, committed with the repository.",
+     "Rules hidden inside the machine's instructions. Hard to find and change.",
+     "A whole extra tool for a short list of rules."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>CLAUDE.md is where every instruction goes</b>. It loads in every session. When rules apply only to review, a file made for review keeps them out of everyday coding.",
+    "diagram": "CLAUDE.md  -> every session (coding too)\nREVIEW.md  -> code review only\n-p prompt  -> that one job's command\nskill      -> on demand",
+    "mapTitle": "Where does this rule live?",
+    "map": {
+     "head": [
+      "Rule is for",
+      "Home",
+      "Reach"
+     ],
+     "rows": [
+      [
+       "All work in the repo",
+       "<code>CLAUDE.md</code>",
+       "Every session"
+      ],
+      [
+       "Code review only",
+       "<code>REVIEW.md</code>",
+       "Review runs"
+      ],
+      [
+       "One CI job's task",
+       "The job's <code>-p</code> prompt",
+       "That job"
+      ],
+      [
+       "Files of one type",
+       "<code>.claude/rules/</code> with <code>paths:</code>",
+       "Matching files"
+      ],
+      [
+       "Only me",
+       "<code>~/.claude/CLAUDE.md</code>",
+       "My sessions"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The team wants to tune what the review flags and skips",
+      "means": "This is about review behaviour only."
+     },
+     {
+      "quote": "Developers' normal coding sessions should not carry these rules",
+      "means": "The decider. CLAUDE.md (<b>[[0]]</b>) would put the rules into those sessions."
+     }
+    ],
+    "rule": "Review-only instructions go in REVIEW.md. Instructions for all work go in CLAUDE.md.",
+    "guide": {
+     "obj": "3.6 Integrate Claude Code into CI/CD",
+     "quote": "CLAUDE.md provides project context (testing standards, fixtures, review criteria)."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-03",
+   "sid": "s5",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.6 System prompt flags",
+   "trap": "Wrong action",
+   "fam": 3,
+   "select": 1,
+   "question": "The CI job must reply in the team's finding format and name the ticket id. Only that job should follow these rules. Claude Code's built-in way of reading files and running commands should stay in place. What should the team change on the job's command line?",
+   "options": [
+    {
+     "t": "Add <code>--output-format json</code> with a field for the ticket id.",
+     "why": "Works, but a different problem. It shapes the output as JSON. It does not tell the model to follow the team's wording.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Put the format and ticket rules in the project <code>CLAUDE.md</code>.",
+     "why": "Works, but wrong home. Every session would follow them, not just the CI job.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "Add <code>--system-prompt</code> with the format and ticket rules.",
+     "why": "Works, but wrong action. This flag replaces the default system prompt, so the built-in behaviour is swapped out.",
+     "trap": "replaces instead of extends"
+    },
+    {
+     "t": "Use <code>--append-system-prompt</code> for the rules.",
+     "why": "Best. It extends the default system prompt, so the built-in behaviour stays and the new rules are added."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 2,
+   "decider": "Only that job should follow these rules. Claude Code's built-in way of reading files and running commands should stay in place.",
+   "explanation": "--append-system-prompt extends the default system prompt. --system-prompt replaces it, which drops the defaults the job still needs.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Only that job should follow these rules. Claude Code's built-in way of reading files and running commands should stay in place.",
+    "answer": "Think of a recipe card. <b>Append</b> staples a new note onto the card. <b>Replace</b> throws the card away and writes a new one. You want the old steps plus a note. <b>Rule: extend the default with --append-system-prompt; replace only when you mean to.</b>",
+    "options": [
+     "Changes the shape of the answer, not the wording rules.",
+     "A note for every cook in the building, not only this job.",
+     "Throws the old card away. The built-in steps are gone.",
+     "Correct. Staple the note on; keep the old card."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the two prompt flags do the same thing</b>. One replaces the default system prompt and one extends it. The stem keeps the built-in behaviour, so extending is the match.",
+    "diagram": "--system-prompt         -> replaces default\n--append-system-prompt  -> default + yours\nCLAUDE.md               -> every session\n--output-format json    -> output shape",
+    "mapTitle": "Which setting changes what?",
+    "map": {
+     "head": [
+      "Setting",
+      "What it does",
+      "Use when"
+     ],
+     "rows": [
+      [
+       "<code>--append-system-prompt</code>",
+       "Extends the default",
+       "Keep defaults, add rules"
+      ],
+      [
+       "<code>--system-prompt</code>",
+       "Replaces the default",
+       "Full custom behaviour"
+      ],
+      [
+       "<code>--output-format json</code>",
+       "Sets the output format",
+       "Machine-readable result"
+      ],
+      [
+       "Project <code>CLAUDE.md</code>",
+       "Context for all sessions",
+       "Team-wide standards"
+      ],
+      [
+       "<code>--max-turns</code>",
+       "Caps turns",
+       "Limit a run"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Only that job should follow these rules",
+      "means": "Rules for one job, set on its command."
+     },
+     {
+      "quote": "Claude Code's built-in way of reading files and running commands should stay in place",
+      "means": "The decider. Replacing the system prompt (<b>[[2]]</b>) would drop it."
+     }
+    ],
+    "rule": "To add rules to the default system prompt use --append-system-prompt. --system-prompt replaces it.",
+    "guide": {
+     "obj": "3.6 Integrate Claude Code into CI/CD",
+     "quote": "`--output-format json` + `--json-schema` for machine-parseable findings → inline PR comments."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-04",
+   "sid": "s5",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.1 Tool descriptions and boundaries",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "The review job's MCP server has two tools, <code>find_service</code> and <code>lookup_service</code>. Both descriptions say only \"Looks up a service.\" One tool takes a service name and the other takes an API path. The reviewer often picks the wrong one. What is the most effective fix?",
+   "options": [
+    {
+     "t": "Rewrite both descriptions: input format, example, when to use.",
+     "why": "Best. The description is what the model reads to choose a tool, so clear inputs and boundaries fix the cause."
+    },
+    {
+     "t": "Add worked examples of choosing between the two tools to the review prompt.",
+     "why": "Works, but patches around the cause. The descriptions stay vague, and examples cover only the cases they show.",
+     "trap": "treats the symptom"
+    },
+    {
+     "t": "Merge both tools into one that accepts a name or an API path.",
+     "why": "Works, but wrong direction. It adds parsing work to one broader tool, when the two tools just need clear descriptions.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Move one of the two tools to a second MCP server for the review job.",
+     "why": "Works, but a different problem. Moving a tool does not make either description say what the tool is for.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "Both descriptions say only \"Looks up a service.\"",
+   "explanation": "Tool descriptions are the main way the model chooses between tools. Near-identical descriptions cause misrouting, so the fix is to say what each tool takes and when to use it.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Both descriptions say only \"Looks up a service.\".",
+    "answer": "Two doors with the same sign: \"Room\". People pick at random. Give each door a clear sign: what is inside, and when to use this one. <b>Rule: misrouted tools usually mean unclear descriptions; fix the description first.</b>",
+    "options": [
+     "Correct. Better signs on both doors.",
+     "Extra posters nearby. The signs stay unclear.",
+     "Knock the two doors into one. More work than relabelling.",
+     "Moving a door to another corridor does not relabel it."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the prompt can compensate for tools</b>. The model picks tools mainly from their descriptions. When two read the same, the cause is in the descriptions.",
+    "diagram": "find_service   \"Looks up a service\"\nlookup_service \"Looks up a service\"\n  -> same words -> coin flip\nfix: input + example + boundary",
+    "mapTitle": "The reviewer picks the wrong tool. Why?",
+    "map": {
+     "head": [
+      "Sign",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Two near-identical descriptions",
+       "Model cannot tell them apart",
+       "Rewrite with inputs and boundaries"
+      ],
+      [
+       "One vague description",
+       "Unclear when to use it",
+       "Add input format and examples"
+      ],
+      [
+       "Too many tools",
+       "Harder choice",
+       "Give each role fewer tools"
+      ],
+      [
+       "Prompt wording pulls toward a tool",
+       "Keyword association",
+       "Review the prompt wording"
+      ],
+      [
+       "Tool returns errors",
+       "Different problem",
+       "Fix the error responses"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Both descriptions say only \"Looks up a service.\"",
+      "means": "The decider. Identical descriptions give the model nothing to choose by."
+     },
+     {
+      "quote": "One tool takes a service name and the other takes an API path",
+      "means": "These differences belong in the descriptions (<b>[[0]]</b>)."
+     }
+    ],
+    "rule": "Misrouting between similar tools is fixed in the tool descriptions: inputs, examples and boundaries.",
+    "guide": {
+     "obj": "2.1 Design effective tool interfaces with clear descriptions and boundaries",
+     "quote": "Tool descriptions are the primary mechanism LLMs use for selection; minimal descriptions → unreliable selection among similar tools."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-05",
+   "sid": "s5",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.2 Errors vs valid empty results",
+   "trap": "Disproportionate fix",
+   "fam": 1,
+   "select": 1,
+   "question": "The code-search tool returns the text \"Search failed\" when the server times out. It returns the same text when no file matches. The reviewer retries both cases and burns many turns on empty results. A timeout is worth a retry and an empty result is not. How should the tool change?",
+   "options": [
+    {
+     "t": "Add a prompt line telling the reviewer to retry \"Search failed\" once, then stop.",
+     "why": "Works, but only usually works. The reviewer still cannot tell the two cases apart.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Mark timeouts as retryable errors, and return no matches as an empty success.",
+     "why": "Best. The two cases look different to the reviewer, so it retries only the timeouts."
+    },
+    {
+     "t": "Retry inside the tool, then return an empty result for every failure.",
+     "why": "Works, but hides failures. A real outage would look like no matches, and the reviewer would miss it.",
+     "trap": "hides the problem"
+    },
+    {
+     "t": "Return a longer failure message that lists the likely causes in plain prose.",
+     "why": "Works, but a different problem. More words do not give the reviewer a clear retry signal.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "A timeout is worth a retry and an empty result is not.",
+   "explanation": "Return structured errors with a retry flag for failures, and return a valid empty result as a success. That lets the agent make the right recovery decision.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: A timeout is worth a retry and an empty result is not.",
+    "answer": "A shop assistant says \"No\" for both \"we are closed\" and \"we do not sell that\". You would knock again for the first and not for the second. <b>Rule: tell failures apart from empty answers, and say whether a retry helps.</b>",
+    "options": [
+     "Still the same unclear message. The rule in the prompt does the guessing.",
+     "Correct. A timeout says retry; an empty result says nothing found.",
+     "Quiet fixing that turns real failures into false \"nothing found\".",
+     "More words, same lack of a clear signal."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>every failure looks alike to an agent</b>. An agent decides well only when the tool says what kind of failure it was and whether a retry can help. An empty result is a success.",
+    "diagram": "timeout    -> isError, retryable -> retry\nno match   -> success, empty     -> move on\nbad input  -> isError, not retryable\nuniform \"failed\" -> blind retries",
+    "mapTitle": "What should the tool return?",
+    "map": {
+     "head": [
+      "Case",
+      "Response",
+      "Agent does"
+     ],
+     "rows": [
+      [
+       "Timeout",
+       "Error, retryable",
+       "Retries"
+      ],
+      [
+       "No matches",
+       "Successful empty result",
+       "Moves on"
+      ],
+      [
+       "Invalid query",
+       "Error, not retryable",
+       "Fixes the query"
+      ],
+      [
+       "Permission denied",
+       "Error, not retryable",
+       "Escalates"
+      ],
+      [
+       "Same text for all",
+       "Uniform failure",
+       "Retries blindly"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "It returns the same text when no file matches",
+      "means": "Two different cases share one message."
+     },
+     {
+      "quote": "A timeout is worth a retry and an empty result is not",
+      "means": "The decider. The tool must separate them (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Separate access failures that may need a retry from valid empty results, and return structured error metadata.",
+    "guide": {
+     "obj": "2.2 Implement structured error responses for MCP tools",
+     "quote": "distinguish access failures from valid empty results."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-06",
+   "sid": "s5",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.1 Explicit criteria over confidence",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "The review job posts about twenty comments on each merge request. Most are naming and formatting nits, so developers now skip every comment, including real bug reports. The prompt says \"review this change and be conservative.\" What should change?",
+   "options": [
+    {
+     "t": "Pause the whole review job until the prompt is rewritten.",
+     "why": "Works, but disproportionate. It drops the real findings too, and the job still needs the rewrite.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Ask the reviewer to post only findings it is highly confident about.",
+     "why": "Works, but only usually works. Confidence wording is vague, and it does not say which kinds of issue matter.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Cap the job at five comments on each merge request it reviews.",
+     "why": "Works, but hides the problem. Nits can still fill the five slots and push out real bugs.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "List what to report (bugs, security) and what to skip (style).",
+     "why": "Best. Specific report and skip categories cut the noise at its source and keep the real findings."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "Most are naming and formatting nits, so developers now skip every comment, including real bug reports.",
+   "explanation": "Specific categorical criteria improve precision. General instructions such as being conservative or reporting only high-confidence findings do not.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Most are naming and formatting nits, so developers now skip every comment, including real bug reports.",
+    "answer": "Telling a proofreader \"be careful\" changes little. Telling them \"mark wrong facts, ignore commas\" changes a lot. <b>Rule: say which issues to report and which to skip.</b>",
+    "options": [
+     "Turning off the proofreader hurts the good work too.",
+     "\"Only if you are very sure\" is still vague.",
+     "A few slots, still filled with nits.",
+     "Correct. A clear list of what counts and what does not."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a confidence threshold filters out false alarms</b>. The model has no clear line for \"confident\". Explicit categories tell it what to report. Developers lose trust in all comments when one category is noisy.",
+    "diagram": "vague: \"be conservative\"\nexplicit: report bugs, security\n          skip style, local naming\nresult: fewer nits, same bugs",
+    "mapTitle": "How do you cut false positives?",
+    "map": {
+     "head": [
+      "Approach",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "Explicit report and skip categories",
+       "Targets the noisy kinds",
+       "Best"
+      ],
+      [
+       "\"Be conservative\"",
+       "Vague",
+       "Weak"
+      ],
+      [
+       "Confidence threshold",
+       "No clear line",
+       "Weak"
+      ],
+      [
+       "Comment cap",
+       "Hides the noise",
+       "Weak"
+      ],
+      [
+       "Pause the job",
+       "Loses the real findings",
+       "Overbuilt"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Most are naming and formatting nits, so developers now skip every comment, including real bug reports",
+      "means": "The noise is training developers to ignore the useful comments too."
+     },
+     {
+      "quote": "The prompt says \"review this change and be conservative.\"",
+      "means": "A general instruction. Specific criteria (<b>[[3]]</b>) work better than confidence wording (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Define explicit report and skip criteria rather than relying on confidence-based filtering.",
+    "guide": {
+     "obj": "4.1 Design prompts with explicit criteria to improve precision and reduce false positives",
+     "quote": "\"Be conservative\" / \"only high-confidence\" don't improve precision like categorical criteria."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-07",
+   "sid": "s5",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.5 Which job fits the Message Batches API",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "The team wants to cut its Claude costs by moving one job to the Message Batches API. Each of these four jobs makes Claude calls today. All four would be happy with a lower price. Which job fits the batch API best?",
+   "options": [
+    {
+     "t": "The flaky-test fixer, which runs builds and reads logs while it works.",
+     "why": "Works, but needs tool calls mid-request. A batch request cannot run tools and return their results.",
+     "trap": "needs tools mid-request"
+    },
+    {
+     "t": "The nightly test generation for new services, read the next morning.",
+     "why": "Best. Nobody waits for it, so a result within the batch window is fine and the lower price is a gain."
+    },
+    {
+     "t": "The merge-request review that must finish before the merge button works.",
+     "why": "Works, but blocks work. A batch has no promised latency and can take up to 24 hours.",
+     "trap": "blocks a merge"
+    },
+    {
+     "t": "The release check that approves a deploy when a tag is pushed.",
+     "why": "Works, but blocks work. A deploy waits on the answer, and a batch gives no latency promise.",
+     "trap": "blocks a deploy"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 2,
+   "decider": "Each of these four jobs makes Claude calls today.",
+   "explanation": "The Message Batches API suits non-blocking, latency-tolerant work such as nightly test generation. It is a poor fit for blocking checks and for jobs that need tool calls mid-request.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Each of these four jobs makes Claude calls today.",
+    "answer": "Batch is the slow, cheap post: it arrives some time within a day. Send things that nobody is waiting for. Do not send a request that a person or a pipeline is waiting on. <b>Rule: batch for overnight work; live API for blocking work and tool loops.</b>",
+    "options": [
+     "The job needs answers in the middle of its work. Batch cannot do that.",
+     "Correct. Nobody is waiting; morning is soon enough.",
+     "A person is waiting at the merge gate, and the post can take a day.",
+     "The deploy waits on the answer."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>cheaper is always better for every Claude call</b>. A batch is cheaper but slow, and it cannot run tools mid-request. It fits only work that can wait.",
+    "diagram": "batch: 50% cheaper, up to 24 hours,\n       no tool loop in a request\nfits: nightly, weekly, overnight\nnot: merge gates, deploy gates",
+    "mapTitle": "Batch or live?",
+    "map": {
+     "head": [
+      "Job",
+      "Waits on it?",
+      "API"
+     ],
+     "rows": [
+      [
+       "Nightly test generation",
+       "No",
+       "Batch"
+      ],
+      [
+       "Weekly licence audit",
+       "No",
+       "Batch"
+      ],
+      [
+       "Pre-merge review",
+       "Yes",
+       "Live"
+      ],
+      [
+       "Deploy approval",
+       "Yes",
+       "Live"
+      ],
+      [
+       "Tool-using fixer",
+       "Needs tool results mid-request",
+       "Live"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Each of these four jobs makes Claude calls today",
+      "means": "All four are candidates; the difference is who waits."
+     },
+     {
+      "quote": "Which job fits the batch API best?",
+      "means": "The one that is non-blocking and needs no mid-request tools: <b>[[1]]</b>."
+     }
+    ],
+    "rule": "Use the Message Batches API for non-blocking, latency-tolerant work. Use the synchronous API for blocking checks.",
+    "guide": {
+     "obj": "4.5 Design efficient batch processing strategies",
+     "quote": "Good for non-blocking/latency-tolerant (overnight reports, weekly audits); bad for blocking (pre-merge)."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-08",
+   "sid": "s5",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.5 Refine on a sample, resubmit by custom_id",
+   "trap": "Disproportionate fix",
+   "fam": 1,
+   "select": 2,
+   "question": "The weekly licence audit will go out as one large batch for the first time. The prompt has never run on real files. Last time a similar batch had many failures, and the whole batch was paid for twice. Which <b>two steps</b> should the team take?",
+   "options": [
+    {
+     "t": "Submit the full batch now and judge the prompt from the first results.",
+     "why": "Works, but costly. Every fix then means another large batch run.",
+     "trap": "costly retries"
+    },
+    {
+     "t": "Refine the prompt on a small, varied sample using the normal API.",
+     "why": "Best. Fixing the prompt on a sample raises the first-pass success rate before the full batch is paid for."
+    },
+    {
+     "t": "Resubmit the whole batch whenever any request in it fails.",
+     "why": "Works, but pays twice. The requests that already succeeded are sent and billed again.",
+     "trap": "pays twice"
+    },
+    {
+     "t": "Give each request a <code>custom_id</code> and resubmit only failures.",
+     "why": "Best. The custom_id ties each result to its request, so only the failures are sent again."
+    }
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "runnerUp": 2,
+   "decider": "The prompt has never run on real files. Last time a similar batch had many failures, and the whole batch was paid for twice.",
+   "explanation": "Refining the prompt on a sample first raises first-pass success. A custom_id on each request lets the team resubmit only the failures.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: The prompt has never run on real files. Last time a similar batch had many failures, and the whole batch was paid for twice.",
+    "answer": "Taste the soup before cooking for the whole party. If one bowl is wrong, refill only that bowl. <b>Rule: sample first; resubmit only failed custom_ids.</b>",
+    "options": [
+     "Cook everything, then find out the soup is wrong.",
+     "Correct. Taste first with a small cup.",
+     "Throw out all bowls because one was wrong.",
+     "Correct. Each bowl has a label, so you refill only the bad one."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the batch is the place to test the prompt</b>. A batch costs real money and takes time. The cheap place to test is a small sample on the normal API.",
+    "diagram": "1. sample (varied) -> normal API -> refine prompt\n2. full batch, custom_id on each request\n3. failures -> fix -> resubmit only those ids",
+    "mapTitle": "Before and after a batch",
+    "map": {
+     "head": [
+      "Step",
+      "Done with",
+      "Saves"
+     ],
+     "rows": [
+      [
+       "Test the prompt",
+       "Small varied sample, normal API",
+       "Failed first runs"
+      ],
+      [
+       "Label requests",
+       "<code>custom_id</code> on each",
+       "Matching results to inputs"
+      ],
+      [
+       "Handle failures",
+       "Resubmit only failed ids",
+       "Re-paying for successes"
+      ],
+      [
+       "Fix a failure",
+       "Adjust, such as chunking a long file",
+       "A repeat failure"
+      ],
+      [
+       "Test in the full batch",
+       "Not advised",
+       "Nothing; costs most"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The prompt has never run on real files",
+      "means": "So refine it on a sample first (<b>[[1]]</b>)."
+     },
+     {
+      "quote": "Last time a similar batch had many failures, and the whole batch was paid for twice",
+      "means": "So resubmit only the failed ids (<b>[[3]]</b>), not the whole batch (<b>[[2]]</b>)."
+     }
+    ],
+    "rule": "Refine on a sample before the batch, then resubmit only failed custom_ids.",
+    "guide": {
+     "obj": "4.5 Design efficient batch processing strategies",
+     "quote": "`custom_id` correlates request/response; resubmit only failed docs by `custom_id`."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-09",
+   "sid": "s5",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.6 Independent review instance",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The autofix job patches a failing build. The same session is then told to review its own patch carefully. Bugs still get through, and reviewers find them later. The team wants a stronger check on each patch before the job posts it. What should they add?",
+   "options": [
+    {
+     "t": "Turn on extended thinking for the self-review step of the same session.",
+     "why": "Works, but a weaker fix. The same session still carries its own reasoning into the review.",
+     "trap": "same session, same bias"
+    },
+    {
+     "t": "A stricter self-review prompt that asks for a harsh, step-by-step check.",
+     "why": "Works, but only usually works. The reviewer is still the author, with the same context.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "A human approval step for every patch before the job posts it.",
+     "why": "Works, but overbuilt. It adds a person to every fix, and still leaves the automatic check weak.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Add a second, independent Claude Code instance to review each patch.",
+     "why": "Best. A fresh instance has no stake in the earlier reasoning, so it questions the patch more freely."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "The same session is then told to review its own patch carefully.",
+   "explanation": "A model keeps its reasoning from generating the code, so it is less likely to question it. An independent instance without that context catches more.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: The same session is then told to review its own patch carefully.",
+    "answer": "A writer proofreading their own essay reads what they meant, not what is on the page. A fresh reader sees the page. <b>Rule: review generated code with an independent instance.</b>",
+    "options": [
+     "The writer thinks harder about their own essay. Same eyes.",
+     "The writer is told to be stricter. Same eyes.",
+     "A teacher reads every essay. Heavy, and the first check is still weak.",
+     "Correct. A fresh pair of eyes."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a careful self-review is enough</b>. The same session remembers why it made each choice, which makes it hesitate to doubt them. A new instance without that memory is the stronger check.",
+    "diagram": "generate (session A)\n  -> self-review in A: shares A's reasoning\n  -> review in fresh instance B: no shared reasoning",
+    "mapTitle": "Who reviews the patch?",
+    "map": {
+     "head": [
+      "Reviewer",
+      "Context",
+      "Strength"
+     ],
+     "rows": [
+      [
+       "Independent instance",
+       "No generator reasoning",
+       "Strongest"
+      ],
+      [
+       "Same session, stricter prompt",
+       "Full generator reasoning",
+       "Weaker"
+      ],
+      [
+       "Same session, extended thinking",
+       "Full generator reasoning",
+       "Weaker"
+      ],
+      [
+       "Human for every patch",
+       "Independent but slow",
+       "Overbuilt"
+      ],
+      [
+       "No review",
+       "None",
+       "Risky"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The same session is then told to review its own patch carefully",
+      "means": "The author is the reviewer."
+     },
+     {
+      "quote": "Bugs still get through, and reviewers find them later",
+      "means": "So the self-review is not catching them; an independent instance (<b>[[3]]</b>) would."
+     }
+    ],
+    "rule": "Use an independent review instance without the generator's reasoning context.",
+    "guide": {
+     "obj": "4.6 Design multi-instance and multi-pass review architectures",
+     "quote": "Independent review instances (no prior reasoning) catch subtle issues better than self-review/extended thinking."
+    }
+   }
+  },
+  {
+   "id": "m8p-s5-10",
+   "sid": "s5",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.6 Per-file passes plus an integration pass",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "A merge request touches thirty files. The review job reads all of them in one pass. Its comments on single files are shallow, and two comments contradict each other about the same data flow. The team wants deeper and consistent findings. What should they change?",
+   "options": [
+    {
+     "t": "Split the merge request into several smaller ones before review.",
+     "why": "Works, but changes the work, not the review. Developers must redo their change, and cross-file flows still need a pass.",
+     "trap": "changes the wrong thing"
+    },
+    {
+     "t": "Review each file in its own pass, then add one pass across files.",
+     "why": "Best. Focused per-file passes keep each file in view, and the integration pass handles cross-file data flow."
+    },
+    {
+     "t": "Ask the reviewer to take more care and think harder about each file.",
+     "why": "Works, but only usually works. It adds effort but not focus, and nothing joins the files together.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Use a model with a larger context window for the single pass.",
+     "why": "Works, but a different problem. More room does not fix attention spread across thirty files.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 2,
+   "decider": "Its comments on single files are shallow, and two comments contradict each other about the same data flow.",
+   "explanation": "Large reviews spread attention thin and produce contradictions. Per-file passes find local issues, and one integration pass checks data flow across files.",
+   "eli5": {
+    "question": "The situation in plain words, then the clue that decides it: Its comments on single files are shallow, and two comments contradict each other about the same data flow.",
+    "answer": "One teacher marks thirty essays at once and loses track. Better: mark each essay on its own, then read them side by side for repeated themes. <b>Rule: per-file passes plus an integration pass.</b>",
+    "options": [
+     "Cut the pile in pieces. The links between essays still need a read.",
+     "Correct. Each file gets full attention, then one look at the whole.",
+     "\"Try harder\" in the same crowded pass.",
+     "A bigger desk. The marking is still crowded."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a single pass over everything is the most complete</b>. Attention thins across many files, so local findings turn shallow and cross-file findings contradict each other.",
+    "diagram": "pass 1..N: one file each -> local issues\nfinal pass: cross-file data flow\nresult: deep, consistent comments",
+    "mapTitle": "One pass or many?",
+    "map": {
+     "head": [
+      "Review shape",
+      "Strength",
+      "Weakness"
+     ],
+     "rows": [
+      [
+       "Per-file passes plus integration pass",
+       "Deep local, consistent cross-file",
+       "More calls"
+      ],
+      [
+       "One pass over all files",
+       "Simple",
+       "Shallow, contradictions"
+      ],
+      [
+       "Bigger context window",
+       "More room",
+       "Focus not fixed"
+      ],
+      [
+       "Tell it to think harder",
+       "No setup",
+       "Only usually works"
+      ],
+      [
+       "Split the merge request",
+       "Smaller reviews",
+       "Developers redo work"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Its comments on single files are shallow, and two comments contradict each other about the same data flow",
+      "means": "Shallow local findings and contradictions are both signs of one crowded pass."
+     },
+     {
+      "quote": "A merge request touches thirty files",
+      "means": "Many files in one pass is the cause. Use per-file passes (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Split big reviews into per-file local passes plus an integration pass for cross-file flow.",
+    "guide": {
+     "obj": "4.6 Design multi-instance and multi-pass review architectures",
+     "quote": "Multi-pass: per-file local analysis + cross-file integration passes (avoid attention dilution, contradictions)."
+    }
+   }
+  }
+ ]
+}

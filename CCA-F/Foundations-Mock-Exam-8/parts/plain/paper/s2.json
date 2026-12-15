@@ -1,0 +1,1012 @@
+{
+ "scenarios": [
+  {
+   "id": "s2",
+   "title": "Scenario 2 — Code Generation with Claude Code",
+   "domains": "D3 · D4 · D5",
+   "brief": "A logistics software company keeps one Python repository with <code>services/</code>, <code>dashboard/</code> and <code>libs/</code> folders. The repository commits a <code>.claude/</code> directory and a root <code>CLAUDE.md</code>. Developers use Claude Code for code generation, refactoring, debugging and documentation. The team also shares custom slash commands and skills."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s2-01",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.1 Preference, prohibition or must-run",
+   "trap": "Wrong layer for a prohibition",
+   "fam": 1,
+   "select": 1,
+   "question": "Auditors have signed off the code in <code>libs/billing/ledger/</code>. Claude Code must stay out of that folder. Today a line in the root <code>CLAUDE.md</code> asks Claude not to edit it. Last week an edit still slipped through during a refactor. Where should the <b>rule</b> go?",
+   "options": [
+    {
+     "t": "A stronger sentence at the top of the root <code>CLAUDE.md</code>, in bold type, with a warning label.",
+     "why": "Works, but only usually works. Memory text guides Claude and can be outweighed during a large refactor.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "A deny rule for that folder in the shared settings file under <code>.claude/</code>, committed.",
+     "why": "Best. A prohibition is a permission rule. The settings block the edit itself, whatever the prompt or the refactor says."
+    },
+    {
+     "t": "A hook that scans each edit and writes a warning to the log when it touches that folder.",
+     "why": "Works, but logs instead of preventing. The hook sees the edit after the fact and leaves the file changed.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "A <code>/ledger-safe</code> skill that developers run before they begin any refactor in the repository.",
+     "why": "Works, but only when someone remembers. A skill loads on request, so a refactor started without it has no protection.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 2,
+   "decider": "Claude Code must stay out of that folder.",
+   "explanation": "A prohibition belongs in a settings permission rule. CLAUDE.md holds preferences, and hooks suit actions that must run every time.",
+   "eli5": {
+    "question": "A folder must stay untouched. A written request already failed once.",
+    "answer": "Think of a sign on a door versus a lock. A line in <code>CLAUDE.md</code> is a sign: most people read it, and one busy day somebody walks in. A <b>deny rule in settings</b> is the lock. <b>Rule: preference → CLAUDE.md. Prohibition → permission rule. Must run every time → hook.</b>",
+    "options": [
+     "A louder sign is still a sign.",
+     "Correct. The lock stops the edit itself.",
+     "A camera that records who walked in does not keep them out.",
+     "A checklist you must remember to use fails on the day you forget."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a stronger instruction fixes a broken instruction</b>. But the request is not a preference. It is a prohibition, and Claude Code has a place for those: permission rules in the settings files, which the harness enforces.",
+    "diagram": "preference   → CLAUDE.md\nprohibition  → settings permission rule\nmust run     → hook",
+    "mapTitle": "Which layer fits the requirement?",
+    "map": {
+     "head": [
+      "Need",
+      "Best home",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Prefer a style or habit",
+       "<code>CLAUDE.md</code>",
+       "Guides Claude; read, not enforced"
+      ],
+      [
+       "Block an action",
+       "Settings permission rule",
+       "Enforced outside the prompt"
+      ],
+      [
+       "Run a step on every edit",
+       "Hook",
+       "Runs each time, by configuration"
+      ],
+      [
+       "A task done on request",
+       "Skill or command",
+       "Loads when invoked"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Claude Code must stay out of that folder",
+      "means": "A prohibition, not a style preference."
+     },
+     {
+      "quote": "Today a line in the root CLAUDE.md asks Claude not to edit it",
+      "means": "The prompt layer already failed once, so a louder version (<b>[[0]]</b>) is the same layer."
+     },
+     {
+      "quote": "Last week an edit still slipped through during a refactor",
+      "means": "Guidance can lose. A hook that only logs (<b>[[2]]</b>) reports after the edit."
+     }
+    ],
+    "rule": "Prohibition → permission rule in settings.",
+    "guide": {
+     "obj": "3.1 Choosing among CLAUDE.md, permission rules and hooks",
+     "quote": "Hooks give deterministic guarantees vs prompt-based probabilistic compliance"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-02",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.1 Preference, prohibition or must-run",
+   "trap": "Wrong layer for a must-run step",
+   "fam": 1,
+   "select": 1,
+   "question": "Every file Claude edits in <code>services/</code> must pass the team formatter before review. The root <code>CLAUDE.md</code> tells Claude to run the formatter after each edit. Claude does this most of the time. Some edits still reach review unformatted. The formatter is fast and safe. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "A reminder line near the top of the root <code>CLAUDE.md</code> that repeats the formatter step.",
+     "why": "Works, but only usually works. A repeated instruction raises the odds, and a few edits still skip the step.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "A check in the CI pipeline that fails the build when any changed file is not formatted.",
+     "why": "Works, but later. CI catches the problem after the push, and unformatted edits still reach review.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "A permission rule that lets Claude run the formatter without asking each time it is used.",
+     "why": "Works, but a different problem. It removes a prompt. It does not make the formatter run after each edit.",
+     "trap": "different problem"
+    },
+    {
+     "t": "A hook that runs the formatter after each file edit, set up in the shared settings.",
+     "why": "Best. A step that must run every time is a hook. It fires on each edit by configuration, not by Claude's memory."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "Some edits still reach review unformatted.",
+   "explanation": "A step that must run every time is a hook, not a CLAUDE.md instruction.",
+   "eli5": {
+    "question": "A step must happen after every edit. Claude does it most of the time.",
+    "answer": "Picture a checklist the pilot reads versus a seat belt light that comes on by itself. <code>CLAUDE.md</code> is the checklist: usually followed. A <b>hook</b> is the light: it fires every time without anyone remembering. <b>Rule: must run every time → hook.</b>",
+    "options": [
+     "Reading the checklist twice still lets a page get skipped.",
+     "A later inspection finds the mess after the damage is done.",
+     "Skipping the permission prompt does not start the step.",
+     "Correct. It fires on each edit by itself."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a repeated instruction becomes a rule</b>. Memory text is read by the model, so it works most of the time. A step that must run on every edit needs configuration that runs without the model deciding.",
+    "diagram": "edit file → hook fires → formatter runs\n(no model decision in between)",
+    "mapTitle": "Preference, prohibition or must-run?",
+    "map": {
+     "head": [
+      "Need",
+      "Best home",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Follow a style",
+       "<code>CLAUDE.md</code>",
+       "Guidance for the model"
+      ],
+      [
+       "Block an action",
+       "Settings permission rule",
+       "Enforced"
+      ],
+      [
+       "Do a step on every edit",
+       "Hook",
+       "Runs each time"
+      ],
+      [
+       "Catch problems after the push",
+       "CI check",
+       "Useful, but later"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "must pass the team formatter before review",
+      "means": "The step has to happen every time."
+     },
+     {
+      "quote": "Claude does this most of the time",
+      "means": "Instructions work most of the time. That is the signal for a hook (<b>[[3]]</b>), not a louder line (<b>[[0]]</b>)."
+     },
+     {
+      "quote": "Some edits still reach review unformatted",
+      "means": "CI (<b>[[1]]</b>) finds these after the push."
+     }
+    ],
+    "rule": "Must run every time → hook.",
+    "guide": {
+     "obj": "3.1 Choosing among CLAUDE.md, permission rules and hooks",
+     "quote": "Hooks give deterministic guarantees vs prompt-based probabilistic compliance"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-03",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.3 Path-specific rules over folder files",
+   "trap": "Wrong home for a scattered convention",
+   "fam": 2,
+   "select": 1,
+   "question": "Test files named <code>test_*.py</code> sit beside the code in <code>services/</code>, <code>dashboard/</code> and <code>libs/</code>. They share one set of conventions for fixtures and naming. Those conventions are in the root <code>CLAUDE.md</code> and load for every task. The team wants them to load for test files only. What is the <b>best way</b>?",
+   "options": [
+    {
+     "t": "A rules file in <code>.claude/rules/</code> with a <code>paths</code> glob such as <code>**/test_*.py</code>.",
+     "why": "Best. A path-scoped rule loads when Claude touches a matching file, in any folder, and stays out of other work."
+    },
+    {
+     "t": "A <code>CLAUDE.md</code> in each of the three top folders that repeats the test conventions for the team.",
+     "why": "Works, but wrong home. Three copies drift apart, and each also loads for every non-test file in its folder.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "A <code>/write-tests</code> skill that developers invoke whenever they add or change a test.",
+     "why": "Works, but only when someone remembers. Edits to existing tests would not load the conventions.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "A separate conventions file pulled into the root <code>CLAUDE.md</code> with an <code>@import</code> line.",
+     "why": "Works, but still loads everywhere. The file is tidier, and it still loads for every task.",
+     "trap": "wrong home"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "They share one set of conventions for fixtures and naming.",
+   "explanation": "Conventions that follow a file pattern across folders belong in .claude/rules/ with a paths glob.",
+   "eli5": {
+    "question": "Test files are spread over three folders. The rules should show up only for them.",
+    "answer": "A sticky note that pops up for one kind of file, wherever the file sits, is a <b>path-scoped rule</b>. A note on each folder is clumsy when the files are scattered. <b>Rule: convention follows a file pattern → rules file with a paths glob.</b>",
+    "options": [
+     "Correct. The note appears for test files in any folder.",
+     "Three notes to keep in step, and they pop up for other files too.",
+     "A skill waits until someone asks.",
+     "Importing into the root file still shows it for every task."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>conventions belong near the code</b>. That works when the code is in one folder. These files are scattered, so the match has to be by name pattern.",
+    "diagram": ".claude/rules/tests.md  paths: **/test_*.py\n  services/x/test_a.py  → loaded\n  libs/y/test_b.py      → loaded\n  services/x/app.py     → not loaded",
+    "mapTitle": "Where does it live?",
+    "map": {
+     "head": [
+      "Need",
+      "Best home",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Files matching a pattern in many folders",
+       "Rules file with <code>paths</code> glob",
+       "Loads by file"
+      ],
+      [
+       "Everything in one folder",
+       "That folder's <code>CLAUDE.md</code>",
+       "Loads there"
+      ],
+      [
+       "The whole project",
+       "Root <code>CLAUDE.md</code>",
+       "Always loaded"
+      ],
+      [
+       "A task on request",
+       "Skill",
+       "Loads when invoked"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Test files named test_*.py sit beside the code in services/, dashboard/ and libs/",
+      "means": "Scattered over trees, so folder files (<b>[[1]]</b>) need copies."
+     },
+     {
+      "quote": "Those conventions are in the root CLAUDE.md and load for every task",
+      "means": "An @import (<b>[[3]]</b>) keeps that."
+     },
+     {
+      "quote": "The team wants them to load for test files only",
+      "means": "Only a path glob (<b>[[0]]</b>) loads by file."
+     }
+    ],
+    "rule": "Pattern across folders → path-scoped rule.",
+    "guide": {
+     "obj": "3.3 Path-specific rules over directory CLAUDE.md",
+     "quote": "Glob-pattern rules beat directory CLAUDE.md for conventions spanning directories"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-04",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.1 Using /memory to diagnose loading",
+   "trap": "Fixing the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "Two developers work in the same repository on the same commit. Claude Code follows the team's naming rules in one developer's sessions. In the other developer's sessions it does not. Nobody has changed the root <code>CLAUDE.md</code> lately. What is the best <b>first step</b>?",
+   "options": [
+    {
+     "t": "Copy the naming rules into the second developer's <code>~/.claude/CLAUDE.md</code> file.",
+     "why": "Works, but wrong home. It patches one machine, and the team file stays out of sync with what loads.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "Rewrite the naming rules in firmer wording and commit the new version.",
+     "why": "Works, but fixes the symptom. Wording is not the difference if the rules never loaded in one session.",
+     "trap": "fixing the symptom"
+    },
+    {
+     "t": "Run <code>/memory</code> in both sessions and compare which memory files each one loaded.",
+     "why": "Best. It shows what actually loaded in each session, so the difference can be found before anything is changed."
+    },
+    {
+     "t": "Add a hook that checks names after each edit and reports mistakes to the developer.",
+     "why": "Works, but overbuilt. It adds machinery before anyone knows why the rules are missing.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "Claude Code follows the team's naming rules in one developer's sessions.",
+   "explanation": "The /memory command shows which memory files are loaded, so it is the first step for inconsistent behaviour across sessions.",
+   "eli5": {
+    "question": "The same rules work for one person and not the other. Nobody knows why.",
+    "answer": "When two people see different things, look at what each one has in front of them. <code>/memory</code> lists the files loaded in a session. <b>Rule: inconsistent loading → check /memory first, then fix the cause.</b>",
+    "options": [
+     "A patch on one laptop hides the cause.",
+     "Louder wording will not help if the file did not load.",
+     "Correct. Compare what each session loaded.",
+     "An alarm bell does not explain why the rules are missing."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>missing behaviour means the instruction needs strengthening</b>. Here the setup is the same, so the likely cause is what was loaded. The <code>/memory</code> command shows it.",
+    "diagram": "session A: /memory → root CLAUDE.md loaded\nsession B: /memory → file missing?",
+    "mapTitle": "Where to look first?",
+    "map": {
+     "head": [
+      "Symptom",
+      "First step",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Rules followed in one session only",
+       "<code>/memory</code> in both",
+       "Shows what loaded"
+      ],
+      [
+       "Rules loaded but ignored",
+       "Review wording or move to a hook",
+       "Different cause"
+      ],
+      [
+       "Rule must be enforced",
+       "Permission rule or hook",
+       "Enforced"
+      ],
+      [
+       "New teammate got nothing",
+       "Check user-level vs project-level",
+       "Hierarchy issue"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Claude Code follows the team's naming rules in one developer's sessions",
+      "means": "The same file works somewhere, so the content is fine."
+     },
+     {
+      "quote": "Nobody has changed the root CLAUDE.md lately",
+      "means": "Rewording (<b>[[1]]</b>) fixes the wrong thing."
+     },
+     {
+      "quote": "What is the best first step?",
+      "means": "Diagnose before building: <b>[[2]]</b> before a hook (<b>[[3]]</b>)."
+     }
+    ],
+    "rule": "Inconsistent loading → run /memory first.",
+    "guide": {
+     "obj": "3.1 Using /memory to diagnose loading",
+     "quote": "/memory command verifies which memory files are loaded"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-05",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.2 Personal skill variants",
+   "trap": "Wrong home for a personal change",
+   "fam": 2,
+   "select": 1,
+   "question": "The team's <code>/review-pr</code> skill lives in <code>.claude/skills/</code> and is committed. One developer wants a variant that also checks for missing type hints and prints shorter output. The other teammates like the current skill and do not want it changed. How should the developer <b>set this up</b>?",
+   "options": [
+    {
+     "t": "Edit the committed skill file and keep that change out of every future commit.",
+     "why": "Works, but fragile. The edit collides with each pull of the team's file and is easy to commit by mistake.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "Create a personal skill in <code>~/.claude/skills/</code> under a different name.",
+     "why": "Best. A personal variant under its own name lives in the developer's home folder and leaves the team skill alone."
+    },
+    {
+     "t": "Add the type-hint check as a new section of the root <code>CLAUDE.md</code> file.",
+     "why": "Works, but wrong home. It loads for every teammate in every session, which they did not ask for.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "Open a pull request that changes the team skill to include the new checks.",
+     "why": "Works, but wrong action. The teammates who like the current skill would get the change as well.",
+     "trap": "wrong action"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "The other teammates like the current skill and do not want it changed.",
+   "explanation": "A personal variant goes in ~/.claude/skills/ with a different name, so teammates are not affected.",
+   "eli5": {
+    "question": "One person wants a different version of a shared tool. Others do not.",
+    "answer": "Photocopy the recipe, scribble on your own copy, and give it a new title. The family recipe stays as it was. A <b>personal skill with a different name</b> in your home folder is your copy. <b>Rule: personal variant → ~/.claude/skills/ under a new name.</b>",
+    "options": [
+     "Editing the shared copy and hiding it will clash with the next update.",
+     "Correct. Your copy, your name, nobody else affected.",
+     "Putting it in the memory file changes things for everyone.",
+     "A pull request changes the family recipe for all."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the shared skill is the place to change a skill</b>. That is right when the team agrees. Here only one person wants it, so the variant must stay personal.",
+    "diagram": "~/.claude/skills/my-review-pr/   → me only\n.claude/skills/review-pr/        → whole team",
+    "mapTitle": "Whose change is it?",
+    "map": {
+     "head": [
+      "Who wants it",
+      "Best home",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Whole team agrees",
+       "Project skill, committed",
+       "Shared by git"
+      ],
+      [
+       "Only me",
+       "<code>~/.claude/skills/</code>, new name",
+       "Personal"
+      ],
+      [
+       "A standard for every session",
+       "<code>CLAUDE.md</code>",
+       "Always loaded"
+      ],
+      [
+       "Only me, one project",
+       "Ignored project file",
+       "One copy per repo"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The team's /review-pr skill lives in .claude/skills/ and is committed",
+      "means": "The shared copy reaches everyone."
+     },
+     {
+      "quote": "The other teammates like the current skill and do not want it changed",
+      "means": "The decider. <b>[[3]]</b> and <b>[[2]]</b> reach them."
+     },
+     {
+      "quote": "How should the developer set this up?",
+      "means": "A personal skill (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Personal skill variant → ~/.claude/skills/, different name.",
+    "guide": {
+     "obj": "3.2 Personal skill variants with different names",
+     "quote": "Project commands in .claude/commands/ (shared) vs user ~/.claude/commands/ (personal)"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-06",
+   "sid": "s2",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.4 Plan mode vs direct execution",
+   "trap": "Plan mode where it is not needed",
+   "fam": 3,
+   "select": 2,
+   "question": "A developer has four tasks queued for Claude Code this week. Each one touches the <code>services/</code> code. Some should start in plan mode, and others can go straight to execution. The developer wants to avoid rework on the larger ones. Which <b>TWO</b> tasks should start in plan mode?",
+   "options": [
+    {
+     "t": "Replace the logging library across about 50 files in all three top folders.",
+     "why": "Best. A library change across many files has architectural reach. Planning first finds the shape of the change before any file is touched."
+    },
+    {
+     "t": "Fix a null check in one function, using the stack trace from the error log.",
+     "why": "Works, but overbuilt. The scope is one function and the cause is known, so direct execution is faster.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Choose between a message queue and a scheduled job for nightly exports.",
+     "why": "Best. Two valid approaches with different infrastructure is a design choice. Plan mode lets Claude explore both before committing."
+    },
+    {
+     "t": "Add a date check to one form field in the dashboard, next to the other field checks.",
+     "why": "Works, but overbuilt. It is a small change in a known place, so a plan adds a step and nothing else.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "Which TWO tasks should start in plan mode?",
+   "explanation": "Plan mode suits large-scale, multi-file or design-choice tasks. Direct execution suits single-function fixes with a clear cause.",
+   "eli5": {
+    "question": "Four jobs. Two are big and open. Two are small and clear.",
+    "answer": "Before building a house, you draw plans. Before hanging a picture, you just hang it. Replacing a library in 50 files and choosing between designs are house jobs. A one-function fix and one form check are picture jobs. <b>Rule: big or open-ended → plan mode. Small and clear → direct.</b>",
+    "options": [
+     "Correct. A house job, so plan first.",
+     "A picture job. Drawing plans wastes time.",
+     "Correct. A choice between two designs needs thinking before building.",
+     "Another picture job."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>planning first is always the careful choice</b>. Planning pays off when the work is large or the answer is open. For a known fix in one place it only adds a step.",
+    "diagram": "many files / open design → plan mode\none function / known cause → direct",
+    "mapTitle": "Plan or direct?",
+    "map": {
+     "head": [
+      "Task shape",
+      "Mode",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Library change across many files",
+       "Plan mode",
+       "Multi-file, architectural"
+      ],
+      [
+       "Choice between two designs",
+       "Plan mode",
+       "Multiple valid approaches"
+      ],
+      [
+       "Single-function fix, clear trace",
+       "Direct execution",
+       "Well scoped"
+      ],
+      [
+       "One validation check",
+       "Direct execution",
+       "Small and known"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The developer wants to avoid rework on the larger ones",
+      "means": "Larger or open tasks are the ones that need a plan."
+     },
+     {
+      "quote": "Each one touches the services/ code",
+      "means": "Every task touches the same code, so the location does not decide."
+     },
+     {
+      "quote": "Which TWO tasks should start in plan mode?",
+      "means": "Library change (<b>[[0]]</b>) and design choice (<b>[[2]]</b>). Not <b>[[1]]</b> or <b>[[3]]</b>."
+     }
+    ],
+    "rule": "Large or open → plan mode. Small and clear → direct execution.",
+    "guide": {
+     "obj": "3.4 Plan mode vs direct execution",
+     "quote": "Plan mode: large-scale changes, multiple valid approaches, architectural decisions, multi-file mods"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-07",
+   "sid": "s2",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.2 Few-shot for consistent format",
+   "trap": "Prose where examples are needed",
+   "fam": 3,
+   "select": 1,
+   "question": "Claude Code reviews pull requests for the team. Each comment should give the location, the issue, the severity and a suggested fix. Written instructions describe all four parts. Some comments skip the severity. Others bury the fix inside a long paragraph. Which change is <b>most effective</b>?",
+   "options": [
+    {
+     "t": "Write a script that rejects comments with a missing part and asks for a retry.",
+     "why": "Works, but delays the problem. Bad comments still come out first, and the retries cost extra runs.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Add a longer paragraph of rules that spells out each part and its order in detail.",
+     "why": "Works, but only usually works. More prose adds detail, and the layout still varies from run to run.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Add two to four sample comments that show the exact layout.",
+     "why": "Best. Few-shot examples are the most effective way to get a consistent format when written instructions alone vary."
+    },
+    {
+     "t": "Add a second Claude pass that rewrites each comment into the required layout.",
+     "why": "Works, but overbuilt. It doubles the work for a format problem that examples address directly.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "Written instructions describe all four parts.",
+   "explanation": "Few-shot examples are the most effective technique for a consistent, actionable format when instructions alone are inconsistent.",
+   "eli5": {
+    "question": "The instructions are clear, yet the comments look different every time.",
+    "answer": "If you want a cake to look the same each time, show a photo of the cake. A few <b>sample comments</b> do that for output. <b>Rule: format varies despite clear instructions → add 2-4 examples.</b>",
+    "options": [
+     "Catching bad cakes after baking wastes dough.",
+     "A longer description is still a description.",
+     "Correct. Show the finished layout.",
+     "A second baker to fix the first baker's cake is more than needed."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>clearer instructions give a steadier format</b>. Here the instructions already name every part. Examples show the model the exact shape.",
+    "diagram": "instructions → format drifts\n+ 2-4 examples → format holds",
+    "mapTitle": "How to steady the format?",
+    "map": {
+     "head": [
+      "Problem",
+      "Fix",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Format varies despite clear rules",
+       "2-4 few-shot examples",
+       "Shows the shape"
+      ],
+      [
+       "Ambiguous cases handled badly",
+       "Examples with reasoning",
+       "Shows the choice"
+      ],
+      [
+       "Output must meet a schema",
+       "Tool use with a JSON schema",
+       "Syntax compliance"
+      ],
+      [
+       "Input missing from the source",
+       "No retry helps",
+       "Info is absent"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Each comment should give the location, the issue, the severity and a suggested fix",
+      "means": "The wanted format is clear."
+     },
+     {
+      "quote": "Written instructions describe all four parts",
+      "means": "So more prose (<b>[[1]]</b>) adds little."
+     },
+     {
+      "quote": "Some comments skip the severity",
+      "means": "Inconsistent shape, the case for examples (<b>[[2]]</b>)."
+     }
+    ],
+    "rule": "Format drifts despite clear instructions → few-shot examples.",
+    "guide": {
+     "obj": "4.2 Few-shot prompting for consistency",
+     "quote": "Few-shot is the most effective technique for consistent, actionable output when instructions alone are inconsistent"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-08",
+   "sid": "s2",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.1 Explicit criteria for precision",
+   "trap": "Vague instruction instead of criteria",
+   "fam": 3,
+   "select": 1,
+   "question": "The review prompt tells Claude to report only high-confidence findings. Developers still dismiss many comments about naming and formatting. They have started to skim the security comments as well. The team wants developers to trust the review again. What is the <b>best change</b>?",
+   "options": [
+    {
+     "t": "Ask developers to mark noisy comments as resolved so they can skip them quickly.",
+     "why": "Works, but a different problem. It eases the reading and leaves the noise in the review.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Ask Claude to attach a confidence score to each comment and hide those below a cutoff.",
+     "why": "Works, but only usually works. Self-reported confidence is a weak proxy, so noisy comments still pass.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Run a second reviewing pass over every comment and drop the ones it doubts.",
+     "why": "Works, but overbuilt. It adds a stage and cost, and the criteria problem remains.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "List the categories to report, such as bugs and security, and those to skip.",
+     "why": "Best. Specific categorical criteria improve precision, and fewer false positives bring trust back to accurate categories."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "The review prompt tells Claude to report only high-confidence findings.",
+   "explanation": "Explicit categorical criteria beat vague instructions such as 'only report high-confidence findings'.",
+   "eli5": {
+    "question": "Developers stopped trusting the comments because too many were noise.",
+    "answer": "If a smoke alarm goes off at every burnt toast, you stop hearing it. Say exactly <b>what counts</b>. <b>Rule: explicit criteria beat 'be confident'.</b>",
+    "options": [
+     "Clicking away noise leaves the noise.",
+     "A score from the model is a weak guide.",
+     "A second alarm to judge the first adds machinery.",
+     "Correct. State what to report and what to skip."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>asking for high confidence filters out noise</b>. A vague instruction does not tell the model which kinds of issue matter.",
+    "diagram": "vague: 'high confidence only'\nclear:  report bugs, security\n        skip style, local patterns",
+    "mapTitle": "How to raise precision?",
+    "map": {
+     "head": [
+      "Problem",
+      "Fix",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Too many false positives",
+       "Explicit report/skip categories",
+       "Defines what matters"
+      ],
+      [
+       "Inconsistent severity",
+       "Severity levels with code examples",
+       "Concrete anchors"
+      ],
+      [
+       "One noisy category",
+       "Disable it while improving the prompt",
+       "Restores trust"
+      ],
+      [
+       "Need the review to run on every PR",
+       "Not a precision issue",
+       "Different problem"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "tells Claude to report only high-confidence findings",
+      "means": "The vague instruction already in place."
+     },
+     {
+      "quote": "Developers still dismiss many comments about naming and formatting",
+      "means": "Style categories are noise."
+     },
+     {
+      "quote": "They have started to skim the security comments as well",
+      "means": "False positives hurt trust in the good categories."
+     }
+    ],
+    "rule": "Precision comes from explicit categories, not confidence.",
+    "guide": {
+     "obj": "4.1 Explicit criteria for precision",
+     "quote": "Explicit criteria beat vague instructions"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-09",
+   "sid": "s2",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.4 Context in long exploration",
+   "trap": "Fixing the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "A developer has spent a long session mapping how <code>services/</code> handles refunds. Now Claude answers with typical patterns instead of the specific classes it found earlier. Several areas remain to explore. What is the <b>best next step</b>?",
+   "options": [
+    {
+     "t": "Ask Claude to save its key findings to a scratchpad file, then compact.",
+     "why": "Best. A scratchpad keeps the findings across the context boundary, and compacting frees room for the next areas."
+    },
+    {
+     "t": "Start a new session and paste the original task again as the only starting point.",
+     "why": "Works, but loses the findings. Everything learned so far has to be rediscovered.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Ask the same question again until the answer names a specific class.",
+     "why": "Works, but fixes the symptom. The earlier findings are still crowded out of the context.",
+     "trap": "fixing the symptom"
+    },
+    {
+     "t": "Add the refund notes to the root <code>CLAUDE.md</code> so every session loads them.",
+     "why": "Works, but wrong home. Notes from one exploration would load for the whole team in every task.",
+     "trap": "wrong home"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "Claude answers with typical patterns instead of the specific classes it found earlier.",
+   "explanation": "Scratchpad files persist findings across context boundaries, and /compact reduces context use in long exploration sessions.",
+   "eli5": {
+    "question": "The session got long, and Claude is guessing instead of remembering.",
+    "answer": "When your desk is full, write the key notes on a card, tidy the desk, and keep the card. The <b>scratchpad file</b> is the card, and <b>/compact</b> is the tidy-up. <b>Rule: long exploration → persist findings, then compact.</b>",
+    "options": [
+     "Correct. Notes saved, space freed.",
+     "A fresh desk with no notes loses the work.",
+     "Asking again does not clear the clutter.",
+     "Pinning one person's notes on the team wall is the wrong place."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a worse answer means a worse question</b>. Here the context has degraded: findings are crowded out. The fix is to move them out of the crowded context.",
+    "diagram": "findings → scratchpad file\n/compact → space freed\nlater answers cite the file",
+    "mapTitle": "Context getting crowded?",
+    "map": {
+     "head": [
+      "Situation",
+      "Step",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Long exploration, vague answers",
+       "Scratchpad plus <code>/compact</code>",
+       "Keeps findings, frees room"
+      ],
+      [
+       "Verbose search output",
+       "Subagent returns a summary",
+       "Isolates noise"
+      ],
+      [
+       "Crash mid-exploration",
+       "State manifest on resume",
+       "Recovery"
+      ],
+      [
+       "Team-wide convention",
+       "<code>CLAUDE.md</code>",
+       "Not for one session's notes"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Claude answers with typical patterns instead of the specific classes it found earlier",
+      "means": "Classic context degradation."
+     },
+     {
+      "quote": "Several areas remain to explore",
+      "means": "So the session must continue, which rules out restarting (<b>[[1]]</b>)."
+     },
+     {
+      "quote": "What is the best next step?",
+      "means": "Persist, then compact: <b>[[0]]</b>."
+     }
+    ],
+    "rule": "Degraded long session → scratchpad plus /compact.",
+    "guide": {
+     "obj": "5.4 Context in large codebase exploration",
+     "quote": "Scratchpad files persist key findings across boundaries"
+    }
+   }
+  },
+  {
+   "id": "m8p-s2-10",
+   "sid": "s2",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.1 Trimming verbose tool output",
+   "trap": "Too much in context",
+   "fam": 3,
+   "select": 1,
+   "question": "A team command looks up shipments through an MCP tool. Each lookup returns 45 fields, and Claude uses five of them. After several lookups, Claude loses track of earlier shipments and mixes up details. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Start a new session after every third lookup and begin again from the task.",
+     "why": "Works, but delays the problem. Each restart loses earlier shipments, and the noisy output remains.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Ask Claude to summarise each result in prose after it reads the result.",
+     "why": "Works, but loses detail. Progressive summaries turn exact values and dates into vague wording.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Trim each lookup result to the five needed fields before it reaches the context.",
+     "why": "Best. Tool results pile up and use tokens far out of proportion to their value, so trimming at the source keeps the context useful."
+    },
+    {
+     "t": "Save every full result to a file and ask Claude to reread the file each turn.",
+     "why": "Works, but overbuilt. It adds a step and brings all 45 fields back into context on each reread.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "Each lookup returns 45 fields, and Claude uses five of them.",
+   "explanation": "Tool results accumulate; trimming verbose outputs to relevant fields before they enter the context is the fix.",
+   "eli5": {
+    "question": "Most of what each lookup returns is never used, and it fills the notebook.",
+    "answer": "If a phone book arrives each time you ask for one number, your desk fills up. Ask for <b>only the page you need</b>. <b>Rule: trim tool output to the relevant fields.</b>",
+    "options": [
+     "Throwing the desk away each time loses work.",
+     "Rewriting every page in your own words blurs the numbers.",
+     "Correct. Only the useful fields come in.",
+     "Rereading the whole phone book brings the clutter back."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the model should manage the clutter</b>. It is cheaper to keep the clutter out. The tool output can be cut before it enters the context.",
+    "diagram": "tool → 45 fields → trim → 5 fields → context",
+    "mapTitle": "How to handle bulky output?",
+    "map": {
+     "head": [
+      "Problem",
+      "Fix",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Verbose tool results",
+       "Trim to relevant fields",
+       "Less noise"
+      ],
+      [
+       "Numbers lost in long history",
+       "Case-facts block",
+       "Exact values kept"
+      ],
+      [
+       "Key finding in the middle",
+       "Summary at the start",
+       "Position effects"
+      ],
+      [
+       "Whole session degrades",
+       "Scratchpad and compact",
+       "Persist findings"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Each lookup returns 45 fields, and Claude uses five of them",
+      "means": "Most of the output is irrelevant."
+     },
+     {
+      "quote": "After several lookups, Claude loses track of earlier shipments",
+      "means": "Accumulating results crowd out the earlier ones."
+     },
+     {
+      "quote": "What is the best fix?",
+      "means": "Trim at the source (<b>[[2]]</b>), not summarise (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Verbose tool output → trim to relevant fields.",
+    "guide": {
+     "obj": "5.1 Trimming verbose tool output",
+     "quote": "Tool results accumulate and consume tokens disproportionately"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,1012 @@
+{
+ "scenarios": [
+  {
+   "id": "s3",
+   "title": "Scenario 3 — Multi-Agent Research System",
+   "domains": "D1 · D2 · D5",
+   "brief": "An insurer's risk-analytics team runs a research system on the Claude Agent SDK. A coordinator agent hands work to subagents through the Task tool: regulatory-filing search, news search, report analysis, synthesis and report writing. Filings and news are reached over MCP tools. Briefings go to underwriters, and every figure must cite its source and date."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s3-01",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.3 Passing findings to a subagent",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "The coordinator collects findings from the filing-search and news-search subagents. It then starts the synthesis subagent with a Task prompt. The prompt says only “Write the briefing on flood losses in Queensland.” The briefing comes back with general statements and no citations. The synthesis subagent has no search tools. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Add a line to the synthesis system prompt asking for a citation on every figure.",
+     "why": "Works, but only usually. A reminder helps Claude cite, yet the subagent still has no sources in front of it, so it has nothing real to cite.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Write the findings, with each source and date, into the synthesis Task prompt.",
+     "why": "Best. Subagents do not see the coordinator's conversation. The findings and their sources must be written into the Task prompt."
+    },
+    {
+     "t": "Save the findings to a shared folder and tell the synthesis subagent to read it.",
+     "why": "Works, but overbuilt. A folder can carry the findings, but the Task prompt must still point to it, so the findings might as well go in the prompt.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Give the synthesis subagent the same search tools so it can look the topic up.",
+     "why": "Works, but wrong role. The subagent could search for itself, but it would repeat work already done and could find different sources from the ones collected.",
+     "trap": "wrong action"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "The synthesis subagent has no search tools.",
+   "explanation": "Subagents have isolated context. Complete findings from earlier agents, with source and date kept apart from the content, must be passed in the Task prompt.",
+   "eli5": {
+    "question": "The writer is told only the topic, and was never given the research notes. The clue: it has no way to search for itself.",
+    "answer": "A student is asked to write an essay on a topic, but nobody hands over the library notes collected earlier. They write in general terms and cite nothing. Hand over the notes with each source marked. For a subagent, the hand-over is the <b>Task prompt</b>. <b>Rule: pass earlier findings, with their sources, in the Task prompt.</b>",
+    "options": [
+     "A reminder to cite helps, but there is nothing to cite from.",
+     "Correct. Hand the notes over, sources marked.",
+     "A shared shelf works, but the student must still be told where it is. Hand over the notes.",
+     "Letting the student search again repeats work and may find different sources."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the synthesis step can find what it needs</b>. It cannot: it has no search tools and does not hear what the coordinator collected. Everything it needs, including each source and date, must be in its Task prompt.",
+    "diagram": "filings + news findings (source, date)\n  → Task prompt → synthesis → cited briefing\n  topic only    → general text, no citations",
+    "mapTitle": "A subagent produces thin or uncited output. Where is the gap?",
+    "map": {
+     "head": [
+      "What you see",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Uncited, general statements",
+       "Findings never passed on",
+       "Put findings and sources in the Task prompt"
+      ],
+      [
+       "Subagent ignores a fixed role rule",
+       "Rule missing from its definition",
+       "Edit the AgentDefinition"
+      ],
+      [
+       "Sources lost after summarising",
+       "Content and metadata mixed",
+       "Pass structured data with source fields"
+      ],
+      [
+       "Subagent needs a new ability",
+       "Wrong tool set",
+       "Change its allowed tools"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The coordinator collects findings from the filing-search and news-search subagents",
+      "means": "The findings sit with the coordinator. The subagent does not hear them."
+     },
+     {
+      "quote": "The prompt says only “Write the briefing on flood losses in Queensland.”",
+      "means": "The cause: the prompt carries the topic and nothing else."
+     },
+     {
+      "quote": "The synthesis subagent has no search tools.",
+      "means": "The decider. It cannot fetch the sources itself, so <b>[[3]]</b> is not the answer, and a reminder (<b>[[0]]</b>) has nothing to work on."
+     }
+    ],
+    "rule": "A subagent only knows its prompt. Write the findings and their sources into the Task prompt.",
+    "guide": {
+     "obj": "1.3 Configure subagent invocation, context passing, and spawning",
+     "quote": "Include complete prior-agent findings in the subagent prompt"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-02",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.3 Parallel Task calls",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "Each morning the coordinator must analyse five regional loss reports. The analyses do not depend on one another. Today the coordinator sends one analysis Task call, waits for the result, and then sends the next one. Briefings are now arriving after underwriters start work. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Merge the five reports into one document and send a single analysis Task call.",
+     "why": "Works, but it blurs the work. One call is quicker to send, but one subagent now handles five reports at once and detail is lost.",
+     "trap": "loses detail"
+    },
+    {
+     "t": "Ask each analysis subagent to return a shorter summary of its report.",
+     "why": "Works, but it fixes a different problem. Shorter results save context, but the five calls still run one after another.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Have the coordinator do the analysis itself so no Task calls are needed.",
+     "why": "Works, but wrong action. It removes the wait for subagents, yet the coordinator's context fills and the work is still done in series.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Send all five analysis Task calls in a single coordinator response.",
+     "why": "Best. The five analyses are independent, so they can run at the same time. Several Task calls in one response run in parallel."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "The analyses do not depend on one another.",
+   "explanation": "Independent subtasks run in parallel when the coordinator emits several Task calls in one response, not across separate turns.",
+   "eli5": {
+    "question": "Five jobs that need nothing from each other are being done one at a time. The clue: they do not depend on one another.",
+    "answer": "Five friends each need to post a parcel at the same post office. Sending one, waiting for them to return, then sending the next is slow. Send all five together. For the coordinator, “together” means <b>several Task calls in one response</b>. <b>Rule: independent subagents run in parallel from one response.</b>",
+    "options": [
+     "Merging the parcels into one means the details get squeezed.",
+     "Smaller parcels are lighter, but the friends still go one by one.",
+     "Doing every errand yourself is another way of going one by one.",
+     "Correct. Send all five friends at once."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the reports are too big</b>. But the wait comes from asking for one analysis at a time. The fastest change is to send all five calls in one response.",
+    "diagram": "today:  A → B → C → D → E\nbetter: A B C D E at once → coordinator",
+    "mapTitle": "Subagent work is slow. What is the cause?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Independent subagents run one after another",
+       "Calls sent in separate turns",
+       "Several Task calls in one response"
+      ],
+      [
+       "Context fills with long results",
+       "Verbose output",
+       "Return only needed fields"
+      ],
+      [
+       "Subagents run when not needed",
+       "Full pipeline every time",
+       "Pick subagents by request"
+      ],
+      [
+       "One step needs another's output",
+       "Real dependency",
+       "Keep those steps in order"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The analyses do not depend on one another.",
+      "means": "The decider: nothing forces an order, so they can run together."
+     },
+     {
+      "quote": "Today the coordinator sends one analysis Task call, waits for the result, and then sends the next one.",
+      "means": "The cause: calls are sent in separate turns."
+     },
+     {
+      "quote": "Briefings are now arriving after underwriters start work.",
+      "means": "The wait is the series of calls. Shorter summaries (<b>[[1]]</b>) trim the edges."
+     }
+    ],
+    "rule": "Independent subagents? Emit all their Task calls in one response.",
+    "guide": {
+     "obj": "1.3 Configure subagent invocation, context passing, and spawning",
+     "quote": "spawn parallel subagents by emitting multiple Task calls in one response"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-03",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.3 Coordinator prompts state goals",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The coordinator's prompt lists nine fixed steps for every request. Each step names the subagent to run and what to ask it. On narrow requests, several steps add nothing. On broad requests, subagents miss angles that none of the steps mention. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Split the steps into two fixed lists, one for narrow requests and one for broad requests.",
+     "why": "Works, but it is still a script. Two lists fit more cases, but each request is still forced through steps written in advance.",
+     "trap": "still a script"
+    },
+    {
+     "t": "Add a tenth step where the coordinator checks which earlier steps were needed.",
+     "why": "Works, but it adds to the script. A check step helps a little, but the coordinator still follows set steps and cannot change course.",
+     "trap": "treats the symptom"
+    },
+    {
+     "t": "Set up a classifier that picks one of five step lists for each request.",
+     "why": "Works, but overbuilt. A classifier adds a new part to maintain and still ends in fixed lists that miss the unusual request.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Rewrite the prompt to state the goal and quality criteria for the coordinator.",
+     "why": "Best. A goal and clear quality criteria let the coordinator choose subagents and angles to fit each request."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "On broad requests, subagents miss angles that none of the steps mention.",
+   "explanation": "Coordinator prompts should state research goals and quality criteria, not step-by-step procedures, so the coordinator and subagents can adapt.",
+   "eli5": {
+    "question": "A fixed recipe fits some requests and fails others. The clue: broad requests need angles no step mentions.",
+    "answer": "A head chef who gives a cook a fixed recipe gets the same dish every time, even when the guests want something different. Tell the cook the goal (“a light lunch for six, no nuts”) and let them plan. <b>Rule: give the coordinator goals and quality criteria, not a script.</b>",
+    "options": [
+     "Two recipes cover more guests, but each is still a script.",
+     "A tenth line in the recipe is still a recipe.",
+     "Hiring someone to pick the recipe adds a person and keeps the scripts.",
+     "Correct. Name the goal and let the cook plan."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>more steps will cover more cases</b>. But a script cannot cover what its author did not think of. A goal with quality criteria lets the coordinator adapt.",
+    "diagram": "script:  step1 → step2 → … → step9 (same every time)\ngoal:    cover the topic, cite sources, flag gaps",
+    "mapTitle": "A coordinator follows a rigid procedure. What changes?",
+    "map": {
+     "head": [
+      "Situation",
+      "Prompt style",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Predictable, identical requests",
+       "Fixed steps can work",
+       "Consistent but rigid"
+      ],
+      [
+       "Varied or open-ended requests",
+       "Goals and quality criteria",
+       "Subagents adapt to the request"
+      ],
+      [
+       "Steps that add nothing",
+       "Script too long",
+       "Coordinator chooses what is needed"
+      ],
+      [
+       "Angles not mentioned",
+       "Script too narrow",
+       "Goal lets coordinator widen scope"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The coordinator's prompt lists nine fixed steps for every request.",
+      "means": "The prompt is a procedure."
+     },
+     {
+      "quote": "subagents miss angles that none of the steps mention",
+      "means": "The decider: a script cannot cover what it never names."
+     },
+     {
+      "quote": "several steps add nothing",
+      "means": "Narrow requests waste work on fixed steps."
+     }
+    ],
+    "rule": "Coordinator prompts name goals and quality criteria. They do not script the steps.",
+    "guide": {
+     "obj": "1.3 Configure subagent invocation, context passing, and spawning",
+     "quote": "write coordinator prompts as goals + quality criteria, not step-by-step procedures"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-04",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.2 Hub-and-spoke routing",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "The news-search subagent writes its results to a shared file, and the analysis subagent reads that file directly. When a news tool times out, the file is empty, and the analysis subagent works on nothing. The coordinator never sees the failure and reports success. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Have the analysis subagent check that the file is not empty before it starts.",
+     "why": "Works, but it treats the symptom. The check catches an empty file, but the coordinator still does not see the failure or decide how to recover.",
+     "trap": "treats the symptom"
+    },
+    {
+     "t": "Send all subagent results through the coordinator, which handles any errors.",
+     "why": "Best. In hub-and-spoke, the coordinator sees every result and failure, so it can retry, pass on partial results or report the gap."
+    },
+    {
+     "t": "Add a status file for the coordinator to read after each subagent finishes.",
+     "why": "Works, but overbuilt. A status file gives some visibility, but it adds a second path for information beside the first.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Let the analysis subagent call the news tool again when it finds an empty file.",
+     "why": "Works, but wrong role. It may recover this case, but analysis now handles search errors and the coordinator still cannot see them.",
+     "trap": "wrong action"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "The coordinator never sees the failure and reports success.",
+   "explanation": "Hub-and-spoke routes all subagent communication through the coordinator, for observability, consistent error handling and controlled information flow.",
+   "eli5": {
+    "question": "Two helpers pass work to each other behind the manager's back. The clue: the manager never learns about the failure.",
+    "answer": "Two cooks pass a tray straight to each other, and the head chef never looks. When one hands over an empty tray, nobody notices. Make every tray go through the head chef. <b>Rule: subagents talk through the coordinator, not to each other.</b>",
+    "options": [
+     "A cook checking the tray catches this case, but the head chef still never knows.",
+     "Correct. Every tray goes through the head chef.",
+     "A tally sheet is a second path for news the head chef should already get.",
+     "Letting the second cook fetch the item himself muddles who does what."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>each subagent should guard its own input</b>. But the failure is hidden from the one agent that can decide what to do. Route everything through the coordinator.",
+    "diagram": "news → file → analysis   (coordinator blind)\nnews → coordinator → analysis (sees all)",
+    "mapTitle": "How should subagents pass information?",
+    "map": {
+     "head": [
+      "Pattern",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "All traffic through the coordinator",
+       "Failures seen, flow controlled",
+       "Correct"
+      ],
+      [
+       "Subagents read each other's files",
+       "Failures hidden",
+       "Avoid"
+      ],
+      [
+       "Input checks inside one subagent",
+       "Catches one case only",
+       "Partial"
+      ],
+      [
+       "Side channel for status",
+       "Second path to maintain",
+       "Overbuilt"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The coordinator never sees the failure and reports success.",
+      "means": "The decider: the coordinator is cut out of the flow."
+     },
+     {
+      "quote": "the analysis subagent reads that file directly",
+      "means": "The direct path is the cause."
+     },
+     {
+      "quote": "the file is empty, and the analysis subagent works on nothing",
+      "means": "A check (<b>[[0]]</b>) catches this case only."
+     }
+    ],
+    "rule": "Route all subagent communication through the coordinator.",
+    "guide": {
+     "obj": "1.2 Orchestrate multi-agent systems with coordinator-subagent patterns",
+     "quote": "Hub-and-spoke: coordinator manages all inter-subagent communication, error handling, routing"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-05",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.7 Fresh session with a summary",
+   "trap": "Right idea, wrong layer",
+   "fam": 4,
+   "select": 1,
+   "question": "An analyst follows a hurricane-loss investigation in a named session over several days. Since then, two key filings were amended, and most tool results saved in that session are now out of date. She wants to carry on with the work. What is the <b>best next step</b>?",
+   "options": [
+    {
+     "t": "Resume the named session and tell Claude to carry on from its last result.",
+     "why": "Works, but it builds on stale results. The session has the full history, but Claude would trust figures that are no longer right.",
+     "trap": "stale results"
+    },
+    {
+     "t": "Start a new session and give it a structured summary of the confirmed findings.",
+     "why": "Best. Most saved results are out of date, so a fresh session with a structured summary is more reliable than resuming."
+    },
+    {
+     "t": "Fork the named session and repeat the same questions in the fork.",
+     "why": "Works, but it fixes a different problem. A fork branches from a shared baseline, and here the baseline itself is out of date.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Resume the named session and list the two amended filings for a focused re-check.",
+     "why": "Works, but it fits a mostly valid session. Naming the changes helps, but most of the saved results are stale, not just two filings.",
+     "trap": "partial fix"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 3,
+   "decider": "most tool results saved in that session are now out of date",
+   "explanation": "Resume a session when prior context is mostly valid. When most saved tool results are stale, start fresh and inject a structured summary.",
+   "eli5": {
+    "question": "Her old notes are mostly wrong now. The clue: most saved results are out of date.",
+    "answer": "A notebook from last week records prices that have since changed. Carrying on in the same notebook means trusting old numbers. Start a clean page, copy over only what you know is still true, and note what changed. <b>Rule: stale results mean a fresh session with a summary.</b>",
+    "options": [
+     "Carrying on from the last line means trusting old figures.",
+     "Correct. Clean page, confirmed facts only.",
+     "A copy of the notebook is for trying two ideas, not for fixing old numbers.",
+     "Pointing out two changes helps when most of the notebook is still right."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a session always keeps useful context</b>. But saved tool results age. When most are stale, a clean start with a summary is more reliable.",
+    "diagram": "mostly valid  → resume (name the changes)\nmostly stale  → new session + summary\ntwo approaches → fork_session",
+    "mapTitle": "Resume, fork or start fresh?",
+    "map": {
+     "head": [
+      "Situation",
+      "Choice",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Prior context is mostly valid",
+       "Resume the named session",
+       "Keeps the history"
+      ],
+      [
+       "Most tool results are stale",
+       "New session with a summary",
+       "Avoids trusting old data"
+      ],
+      [
+       "Compare two approaches",
+       "fork_session",
+       "Branches share a baseline"
+      ],
+      [
+       "A few files changed",
+       "Resume, name the changes",
+       "Targeted re-analysis"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "most tool results saved in that session are now out of date",
+      "means": "The decider: the session's results cannot be trusted."
+     },
+     {
+      "quote": "two key filings were amended",
+      "means": "Naming these (<b>[[3]]</b>) is for a mostly valid session."
+     },
+     {
+      "quote": "She wants to carry on with the work.",
+      "means": "The aim is to continue, without carrying stale data."
+     }
+    ],
+    "rule": "Mostly stale results? Start a new session and inject a structured summary.",
+    "guide": {
+     "obj": "1.7 Manage session state, resumption, and forking",
+     "quote": "Starting a new session with a structured summary is more reliable than resuming with stale tool results"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-06",
+   "sid": "s3",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.2 Coverage of broad topics",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 2,
+   "question": "A request asks for a briefing on climate risks to coastal property. The coordinator splits it into three subtasks, and all three are about sea-level rise. The briefing leaves out heat, wildfire smoke and storm damage. Which <b>two steps</b> together fix this?",
+   "options": [
+    {
+     "t": "Have the coordinator split broad topics into distinct subtopics and source types.",
+     "why": "Best. A wider split gives each subagent its own angle, so the first pass covers more of the topic."
+    },
+    {
+     "t": "Send the sea-level subtasks to more search subagents, each using a different query.",
+     "why": "Works, but it deepens the same angle. More queries find more on sea level, but heat and storms are still missing.",
+     "trap": "same angle"
+    },
+    {
+     "t": "Have the coordinator review the draft for gaps and send targeted queries.",
+     "why": "Best. Checking the synthesis for gaps and re-delegating closes what the first split missed, until coverage is enough."
+    },
+    {
+     "t": "Have each search subagent return more results for each query it runs.",
+     "why": "Works, but it fixes a different problem. More results per query add volume, but the subagents still search only sea level.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "all three are about sea-level rise",
+   "explanation": "Narrow decomposition leaves broad topics half covered. Split by subtopic and source type, then review the synthesis for gaps and re-delegate.",
+   "eli5": {
+    "question": "The helpers were all sent to the same corner of a big subject. The clue: all three tasks are about sea-level rise.",
+    "answer": "A team must map a whole park, but all three walkers are sent down the same lake path. Give each walker a different area, then check the map for blank patches and send someone back. <b>Rule: split broad topics wisely, then check for gaps and re-delegate.</b>",
+    "options": [
+     "Correct. Give each walker a separate area.",
+     "Sending more walkers down the lake path maps the lake better, not the park.",
+     "Correct. Look for blank patches and send someone back.",
+     "Asking each walker for longer reports about the lake doesn't reach the forest."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>more research on the same angle fills the gap</b>. But the gap is that the split was narrow. Fix the split, then check the result for what is still missing.",
+    "diagram": "split by subtopic → search → synthesis\n   ↑ gaps found ← coordinator reviews",
+    "mapTitle": "A briefing misses parts of a broad topic. What helps?",
+    "map": {
+     "head": [
+      "Approach",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "Split by distinct subtopics and source types",
+       "Wider first pass",
+       "Needed"
+      ],
+      [
+       "Review synthesis for gaps, re-delegate",
+       "Closes what was missed",
+       "Needed"
+      ],
+      [
+       "More queries on the same angle",
+       "Deeper, not wider",
+       "Partial"
+      ],
+      [
+       "More results per query",
+       "Volume, not coverage",
+       "Different problem"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The coordinator splits it into three subtasks, and all three are about sea-level rise.",
+      "means": "The narrow split is the cause: <b>[[0]]</b>."
+     },
+     {
+      "quote": "The briefing leaves out heat, wildfire smoke and storm damage.",
+      "means": "The gaps show up only when the synthesis is reviewed: <b>[[2]]</b>."
+     },
+     {
+      "quote": "Which two steps together fix this?",
+      "means": "Two fixes, one for the split and one for the check."
+     }
+    ],
+    "rule": "Broad topic? Split by subtopic and source type, then review for gaps and re-delegate.",
+    "guide": {
+     "obj": "1.2 Orchestrate multi-agent systems with coordinator-subagent patterns",
+     "quote": "iterative refinement loops (evaluate synthesis for gaps → re-delegate → re-synthesize)"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-07",
+   "sid": "s3",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.2 Access failure vs empty result",
+   "trap": "Delays or hides the problem",
+   "fam": 3,
+   "select": 1,
+   "question": "The filings tool returns an empty list when its server times out. It returns the same empty list when a company has no filings. The search subagent reports “no filings found” in both cases. Underwriters have received briefings that missed real filings. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Have the subagent repeat each empty search three times before it reports.",
+     "why": "Works, but it retries blindly. Repeats may catch a brief timeout, but a company with no filings is retried for nothing.",
+     "trap": "blind retries"
+    },
+    {
+     "t": "Write each timeout to a server log that the support team reviews each week.",
+     "why": "Works, but it logs instead of fixing. The support team learns of timeouts later, while the briefing is already wrong.",
+     "trap": "logs instead of fixing"
+    },
+    {
+     "t": "Return a structured error with a category and retryable flag on failure.",
+     "why": "Best. The agent can tell a failure from a true empty result, and the coordinator can retry, use another source or flag the gap."
+    },
+    {
+     "t": "Add a line to the subagent prompt telling it to doubt every empty result.",
+     "why": "Works, but only usually. The subagent will be more careful, but it still cannot tell a timeout from a company with no filings.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "The search subagent reports “no filings found” in both cases.",
+   "explanation": "A tool must separate access failures from valid empty results, and return structured error context so the agent can recover.",
+   "eli5": {
+    "question": "The tool says the same thing for two different situations. The clue: one is a failure, one is a true empty result.",
+    "answer": "A mailbox shows “no letters” both when the postman did not come and when nobody wrote. You need the box to say which. A structured error says <b>what failed, whether to retry, and what was tried</b>. <b>Rule: a failure and an empty result must look different.</b>",
+    "options": [
+     "Checking three times helps with a late postman, but wastes effort when nobody wrote.",
+     "Writing a note for the post office does not change today's mail.",
+     "Correct. Say which it is, and what to do next.",
+     "Being doubtful helps, but the box still says the same thing twice."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the subagent needs to be more careful</b>. The real fault is that the tool hides the difference. Return a structured error, and an empty result stays a normal answer.",
+    "diagram": "timeout → isError, category, retryable, tried\nno filings → success, empty list",
+    "mapTitle": "A tool call returns nothing. What should come back?",
+    "map": {
+     "head": [
+      "Case",
+      "Response",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Server timed out",
+       "Structured error, retryable",
+       "Coordinator can retry or flag gap"
+      ],
+      [
+       "Company has no filings",
+       "Success with empty list",
+       "A valid answer"
+      ],
+      [
+       "Invalid input",
+       "Error, not retryable",
+       "Retrying will not help"
+      ],
+      [
+       "Generic “search failed”",
+       "Avoid",
+       "Hides what to do next"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "It returns the same empty list when a company has no filings.",
+      "means": "The tool uses one answer for two causes."
+     },
+     {
+      "quote": "The search subagent reports “no filings found” in both cases.",
+      "means": "The decider: the failure is hidden as an empty result."
+     },
+     {
+      "quote": "Underwriters have received briefings that missed real filings.",
+      "means": "Harm of hiding the failure."
+     }
+    ],
+    "rule": "Return structured errors for failures. Keep valid empty results as successes.",
+    "guide": {
+     "obj": "2.2 Implement structured error responses for MCP tools",
+     "quote": "Distinguish access failures (retry) from valid empty results"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-08",
+   "sid": "s3",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.3 Scoped tools for a role",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The synthesis subagent has the full set of search tools. While writing, it sometimes runs its own news searches, and the briefing then includes sources nobody checked. It only needs to check a single figure now and then. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Tell it in the synthesis prompt to use only the findings it was handed by the coordinator.",
+     "why": "Works, but only usually. Claude will mostly follow the instruction, but the tools are still there to be used.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Force a verify_fact call before each paragraph by setting tool_choice for the subagent.",
+     "why": "Works, but wrong action. Forcing a call adds a check on every paragraph and does not stop the unplanned searches.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Rewrite each search tool's description to say it should not be used during synthesis.",
+     "why": "Works, but it fixes a different problem. Better descriptions help tool choice, but the synthesis subagent still has the tools.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Remove its search tools and add a verify_fact tool for single checks.",
+     "why": "Best. Each subagent gets the tools its role needs, plus a narrow tool for its common check."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "It only needs to check a single figure now and then.",
+   "explanation": "Restrict each subagent to tools for its role. Give a scoped cross-role tool for frequent needs, and route complex cases through the coordinator.",
+   "eli5": {
+    "question": "A writer was given a full research toolbox, and used it. The clue: all the writer needs is to check one figure.",
+    "answer": "If you hand a cook a whole workshop, they will use the saws. Give the cook a spoon and a thermometer, and let the head chef do big shopping. <b>Rule: give each agent only the tools its role needs, plus one narrow tool for its common check.</b>",
+    "options": [
+     "Asking the cook not to saw works mostly, but the saws are still in reach.",
+     "Forcing a thermometer check on every dish adds work and does not stop sawing.",
+     "Labels on the saws help picking tools, but the cook still has them.",
+     "Correct. Spoon, thermometer, and the head chef for the big jobs."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>better instructions will keep the subagent in its role</b>. A tool that is present will sometimes be used. Remove what the role does not need and add one narrow tool.",
+    "diagram": "synthesis: search tools → drift into searching\nsynthesis: verify_fact only → stays in role",
+    "mapTitle": "A subagent uses tools outside its role. What helps?",
+    "map": {
+     "head": [
+      "Approach",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "Scope tools to the role, add verify_fact",
+       "Removes the misuse",
+       "Best"
+      ],
+      [
+       "Prompt asking not to search",
+       "Mostly followed",
+       "Only usually"
+      ],
+      [
+       "Forced tool_choice on each step",
+       "Adds calls, keeps tools",
+       "Wrong action"
+      ],
+      [
+       "Better tool descriptions",
+       "Helps selection only",
+       "Different problem"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The synthesis subagent has the full set of search tools.",
+      "means": "The cause: tools outside its role."
+     },
+     {
+      "quote": "It only needs to check a single figure now and then.",
+      "means": "The decider: a narrow tool fits the real need."
+     },
+     {
+      "quote": "What is the best fix?",
+      "means": "Scope the tools: <b>[[3]]</b>."
+     }
+    ],
+    "rule": "Give each agent the tools its role needs, and a narrow tool for frequent checks.",
+    "guide": {
+     "obj": "2.3 Distribute tools appropriately across agents and configure tool choice",
+     "quote": "Scoped access; limited cross-role tools for high-frequency needs"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-09",
+   "sid": "s3",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.1 Upstream agents return structured facts",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The analysis subagent returns long pages of its own reasoning about each report. The coordinator passes all of it to the synthesis subagent. With many reports, the synthesis context fills before the last ones fit. Synthesis only needs the figures, their sources and how relevant each is. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Change the analysis subagent to return key facts, citations and relevance scores.",
+     "why": "Best. Structured facts carry what synthesis needs and drop the reasoning, so more reports fit and sources stay attached."
+    },
+    {
+     "t": "Have the coordinator cut each analysis to a one-paragraph summary before passing it on.",
+     "why": "Works, but it loses detail. Summaries are shorter, but they can drop sources and figures that synthesis must cite.",
+     "trap": "loses sources"
+    },
+    {
+     "t": "Pass only the five highest-ranked analyses to synthesis and drop the rest.",
+     "why": "Works, but it loses coverage. The context fits, but the dropped reports may hold figures the briefing needs.",
+     "trap": "loses coverage"
+    },
+    {
+     "t": "Switch the synthesis subagent to a model with a much larger context window.",
+     "why": "Works, but it delays the problem. More room helps for now, but the volume grows and the long reasoning is still paid for.",
+     "trap": "delays the problem"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "Synthesis only needs the figures, their sources and how relevant each is.",
+   "explanation": "When downstream agents have limited context, upstream agents should return structured data (key facts, citations, relevance scores) instead of verbose reasoning.",
+   "eli5": {
+    "question": "The cook sends the whole recipe diary, when the waiter needs the dish name and price. The clue: synthesis needs only figures, sources and relevance.",
+    "answer": "A shop assistant asks a colleague for the price of three items and gets three pages of thinking aloud back. Ask for a short list: item, price, where it came from, how sure. <b>Rule: upstream agents return structured facts, not long reasoning.</b>",
+    "options": [
+     "Correct. Ask for the short list at the source.",
+     "A one-paragraph retelling may lose where the price came from.",
+     "Reading only five pages drops items that might matter.",
+     "A bigger desk helps for now, but the pages keep coming."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the coordinator should shrink the output</b>. A better place to fix it is at the source: the analysis subagent returns only the facts, sources and relevance that synthesis uses.",
+    "diagram": "analysis: facts + citations + relevance\n   → synthesis (small, sourced input)",
+    "mapTitle": "A downstream agent's context fills up. Where is the fix?",
+    "map": {
+     "head": [
+      "Approach",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "Upstream returns structured facts",
+       "Small input, sources kept",
+       "Best"
+      ],
+      [
+       "Summarise before passing on",
+       "Shorter, sources may drop",
+       "Risky"
+      ],
+      [
+       "Drop lower-ranked results",
+       "Fits, loses coverage",
+       "Partial"
+      ],
+      [
+       "Larger context window",
+       "Buys time only",
+       "Delays"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The analysis subagent returns long pages of its own reasoning about each report.",
+      "means": "The cause: reasoning is passed along with the facts."
+     },
+     {
+      "quote": "Synthesis only needs the figures, their sources and how relevant each is.",
+      "means": "The decider: a structured output holds exactly this."
+     },
+     {
+      "quote": "With many reports, the synthesis context fills before the last ones fit.",
+      "means": "The symptom is the context limit."
+     }
+    ],
+    "rule": "Return structured key facts and citations upstream, not long reasoning.",
+    "guide": {
+     "obj": "5.1 Manage conversation context to preserve critical information across long interactions",
+     "quote": "trim verbose tool outputs to relevant fields"
+    }
+   }
+  },
+  {
+   "id": "m8p-s3-10",
+   "sid": "s3",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.6 Conflicting sources with attribution",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "A regulator's 2023 report and an industry body's 2024 report give different flood-loss totals for the same region. Both sources are credible. The synthesis subagent now picks the larger figure and cites one report. Underwriters want to see how far apart the sources are. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Keep the figure from the more recent report and leave out the older one.",
+     "why": "Works, but it hides the conflict. The newer figure may be right, but the reader cannot see the older report or the gap.",
+     "trap": "hides the conflict"
+    },
+    {
+     "t": "Show both figures with source and date, and mark the conflict.",
+     "why": "Best. Both credible values stay visible with attribution and dates, so underwriters can judge the gap themselves."
+    },
+    {
+     "t": "Average the two totals and cite both reports beside the result.",
+     "why": "Works, but it invents a number. The average looks tidy, but neither source reports it and the reader cannot trace it.",
+     "trap": "invents a number"
+    },
+    {
+     "t": "Hold the briefing until a person decides which of the two totals to use.",
+     "why": "Works, but overbuilt. A person can choose, but every conflict then stops the briefing, and the choice is still hidden from the reader.",
+     "trap": "overbuilt"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "Underwriters want to see how far apart the sources are.",
+   "explanation": "Annotate conflicting values from credible sources with attribution and dates. Do not pick one arbitrarily.",
+   "eli5": {
+    "question": "Two good sources disagree, and the writer quietly picked one. The clue: readers want to see the gap.",
+    "answer": "Two weather stations report different rainfall. A good report gives both numbers, names each station, and says when each was measured. <b>Rule: keep conflicting values, with sources and dates, and mark the conflict.</b>",
+    "options": [
+     "Picking the newer one hides the older station.",
+     "Correct. Both numbers, both names, both dates.",
+     "An average that no station reported cannot be traced.",
+     "Waiting for someone to choose still hides the choice from the reader."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a briefing needs one number</b>. But two credible sources may differ, and the dates may explain why. Show both with attribution and let the reader judge.",
+    "diagram": "regulator 2023: X   industry 2024: Y\n  → both shown, sources + dates, conflict marked",
+    "mapTitle": "Two credible sources disagree. What should the report do?",
+    "map": {
+     "head": [
+      "Approach",
+      "Effect",
+      "Verdict"
+     ],
+     "rows": [
+      [
+       "Show both with source and date, mark the conflict",
+       "Reader sees the gap",
+       "Best"
+      ],
+      [
+       "Pick one value",
+       "Hides the other source",
+       "Avoid"
+      ],
+      [
+       "Average the values",
+       "Untraceable number",
+       "Avoid"
+      ],
+      [
+       "Hold for a person's choice",
+       "Slow, hidden choice",
+       "Overbuilt"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "give different flood-loss totals for the same region",
+      "means": "The sources conflict."
+     },
+     {
+      "quote": "Both sources are credible.",
+      "means": "Neither can be dropped."
+     },
+     {
+      "quote": "Underwriters want to see how far apart the sources are.",
+      "means": "The decider: the gap itself is the information."
+     }
+    ],
+    "rule": "Keep conflicting values from credible sources, attributed and dated, and mark the conflict.",
+    "guide": {
+     "obj": "5.6 Preserve information provenance and handle uncertainty in multi-source synthesis",
+     "quote": "annotate conflicting statistics with source attribution (don't arbitrarily pick one)"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,1012 @@
+{
+ "scenarios": [
+  {
+   "id": "s6",
+   "title": "Scenario 6 — Structured Data Extraction",
+   "domains": "D4 · D5 · D1",
+   "brief": "A freight forwarder reads shipping paperwork from many exporters: commercial invoices, packing lists and bills of lading. Claude returns the shipper, consignee, goods lines, weights, totals and dates through a tool with a JSON schema. A customs-rules checker reviews each result before it is filed with the forwarder's clearance system."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s6-01",
+   "sid": "s6",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.3 tool_choice any for unknown document type",
+   "trap": "Prompt where enforcement was required",
+   "fam": 1,
+   "select": 1,
+   "question": "Incoming paperwork is a commercial invoice, a packing list or a bill of lading, and the type is not known on arrival. Each type has its own extraction tool and schema. With <code>tool_choice</code> set to <code>auto</code>, Claude sometimes replies in plain text and calls no tool, so the filing step fails. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Ask in the system prompt for a tool call on every document, with no text replies.",
+     "why": "Works, but only usually works. A prompt request lowers the rate of text replies, yet nothing stops one, and a text reply still breaks the filing step.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Set <code>tool_choice</code> to <code>any</code>, and let Claude pick the matching extraction tool.",
+     "why": "Best. With <code>any</code> Claude must call a tool, and it still chooses which of the three fits the document."
+    },
+    {
+     "t": "Run a cheap classifier call first, then force the matching tool for each document type.",
+     "why": "Works, but overbuilt. An extra call and a routing step fix a problem that one setting already solves.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Add a parser that pulls JSON out of text replies when Claude skips the tool call.",
+     "why": "Works, but hides the problem. Replies without a tool call still happen, and the parser has to guess at free text.",
+     "trap": "delays or hides the problem"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "the type is not known on arrival",
+   "explanation": "With auto, Claude may answer in text. When the document type is unknown and several extraction tools exist, tool_choice any makes a tool call certain and leaves the choice of tool to Claude.",
+   "eli5": {
+    "question": "Claude sometimes chats instead of using a tool. The clue: nobody knows the document type in advance, so no single tool can be named.",
+    "answer": "Picture a clerk with three stamps: invoice, packing list and bill of lading. Some days the clerk writes a note instead of stamping anything. A rule that says “you must use one of the stamps” fixes that, and the clerk still picks the right stamp. That is <b>tool_choice: any</b>. <b>Rule: type unknown and a tool call required? Use any, not auto and not a forced tool.</b>",
+    "options": [
+     "Asking nicely works most days, but a note can still slip out.",
+     "Correct. Make a stamp mandatory and let the clerk choose which.",
+     "A sorting clerk first is extra staff for a problem one rule solves.",
+     "Reading the notes for the data is guessing at free text."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a clear instruction</b> is enough. Here the filing step breaks whenever a text reply appears, so the rule must be enforced by the API setting, not requested in words. Forcing one named tool would not work either, because the type is unknown.",
+    "diagram": "auto  → may reply in text\nany   → must call a tool, Claude picks\nforced→ must call one named tool",
+    "mapTitle": "Output must be a tool call. Which setting?",
+    "map": {
+     "head": [
+      "Situation",
+      "Setting",
+      "Why"
+     ],
+     "rows": [
+      [
+       "One schema, one known tool",
+       "Forced tool",
+       "Names the exact extraction"
+      ],
+      [
+       "Several tools, type unknown",
+       "<code>any</code>",
+       "A call is required, Claude picks the tool"
+      ],
+      [
+       "Text replies are fine",
+       "<code>auto</code>",
+       "Claude may skip tools"
+      ],
+      [
+       "Prompt asks for a tool call",
+       "Not enough alone",
+       "A request can still be ignored"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "the type is not known on arrival",
+      "means": "The decider: a forced tool (not on offer here) could not be named, so <b>any</b> is the setting that fits: <b>[[1]]</b>."
+     },
+     {
+      "quote": "Claude sometimes replies in plain text and calls no tool",
+      "means": "A required behaviour needs an enforced setting, so a prompt line (<b>[[0]]</b>) or a parser (<b>[[3]]</b>) is weaker."
+     },
+     {
+      "quote": "Each type has its own extraction tool and schema",
+      "means": "Several tools exist, so a classifier (<b>[[2]]</b>) is more than needed."
+     }
+    ],
+    "rule": "Several tools, type unknown, a tool call required? Set tool_choice to any.",
+    "guide": {
+     "obj": "4.3 Structured output via tool use and JSON schemas",
+     "quote": "tool_choice: \"auto\" (may return text), \"any\" (must call a tool), forced (specific named tool)"
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-02",
+   "sid": "s6",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.3 Enum with other plus detail",
+   "trap": "Losing or fabricating information",
+   "fam": 2,
+   "select": 1,
+   "question": "Each surcharge on an invoice has a <code>charge_type</code> enum with five values, such as fuel, handling and insurance. Carriers now bill other charges, such as refrigeration or port congestion. The extraction squeezes these into the nearest value, so refrigeration posts as handling. Finance needs the real name of every charge. Which schema change is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Add refrigeration and port congestion to the enum, and add more values as carriers bill new charges.",
+     "why": "Works, but delays the problem. It fixes today's two charges, and the next new charge is squeezed into the nearest value again.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Add an <code>unclear</code> value to the enum, and send those charges to a reviewer.",
+     "why": "Works, but moves the work to people. The wrong label stops, yet a reviewer must hunt for the real name on each document.",
+     "trap": "pushes work to reviewers"
+    },
+    {
+     "t": "Replace the enum with a free-text field that holds each carrier's own wording for the charge.",
+     "why": "Works, but overcorrects. Every charge keeps its name, yet common types arrive spelled many ways and reports by type break.",
+     "trap": "overcorrects"
+    },
+    {
+     "t": "Add <code>other</code> to <code>charge_type</code>, with a detail field for the real charge name.",
+     "why": "Best. Known charges stay clean enum values, and any new charge lands in <code>other</code> with its real name beside it."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "Finance needs the real name of every charge.",
+   "explanation": "A closed enum forces unknown values into the nearest option. An other value with a detail string keeps known categories clean and captures new ones with their real names.",
+   "eli5": {
+    "question": "A list of five charge types gets new charges squeezed into the closest one. The clue: finance needs the real name of each charge.",
+    "answer": "A form has five tick boxes. Someone brings a charge that fits none, so the clerk ticks the nearest box and the truth is lost. Add a box called “other” and a line to write the name. That is an <b>enum with other plus a detail string</b>. <b>Rule: a list that keeps growing gets other and a field for the real name.</b>",
+    "options": [
+     "Adding boxes helps until the next odd charge arrives.",
+     "An “unclear” box with a reviewer sends the hunting to people.",
+     "Writing anything at all loses the tidy boxes people count by.",
+     "Correct. One box for anything new, and a line for its real name."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a longer list</b> solves a growing category. Carriers keep inventing charges, so any fixed list falls behind. The fix is a schema that has room for the unknown and keeps its name.",
+    "diagram": "known charge  → enum value\nnew charge    → other + detail text",
+    "mapTitle": "The list of categories keeps growing. What goes in the schema?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "New items squeezed into the nearest value",
+       "Closed enum",
+       "Add <code>other</code> plus a detail field"
+      ],
+      [
+       "Values invented when absent",
+       "Required field",
+       "Make it nullable"
+      ],
+      [
+       "Ambiguous source text",
+       "No way to say so",
+       "Add an <code>unclear</code> value"
+      ],
+      [
+       "Names spelled many ways",
+       "Free text",
+       "Keep the enum for known values"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The extraction squeezes these into the nearest value",
+      "means": "The symptom of a closed list. Adding values (<b>[[0]]</b>) only moves the edge."
+     },
+     {
+      "quote": "Finance needs the real name of every charge",
+      "means": "The decider: the name must be kept, so a detail field beside <code>other</code> (<b>[[3]]</b>) wins over free text (<b>[[2]]</b>)."
+     },
+     {
+      "quote": "Carriers now bill other charges, such as refrigeration or port congestion",
+      "means": "New values keep arriving, so the schema needs room for them."
+     }
+    ],
+    "rule": "New categories keep arriving? Enum with other plus a detail string.",
+    "guide": {
+     "obj": "4.3 Structured output via tool use and JSON schemas",
+     "quote": "enum \"unclear\"/\"other\" + detail for extensible categories"
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-03",
+   "sid": "s6",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.4 Calculated total beside stated total",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "Some invoices print a total that does not match the sum of their line amounts. The schema has one total field, and the model copies the printed figure. These invoices reach clearance, and customs later flags the mismatch. The team wants the mismatch caught at extraction. What is the <b>best change</b>?",
+   "options": [
+    {
+     "t": "Add <code>calculated_total</code> and a <code>conflict_detected</code> flag for the mismatch.",
+     "why": "Best. Both figures are kept, and the flag marks any invoice where the source disagrees with itself."
+    },
+    {
+     "t": "Retry each invoice with the message “total does not match lines” until the numbers agree.",
+     "why": "Works, but retries cannot fix a source. When the printed total is wrong on the page, the model can only guess or copy.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Tell the model to add up the lines twice before it writes the total field.",
+     "why": "Works, but only usually works. It may catch some sums, yet nothing records a conflict for review.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Drop the printed total, and have the model return only the sum of the line amounts.",
+     "why": "Works, but loses information. The printed figure is gone, so the mismatch customs will see is never shown.",
+     "trap": "loses information"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "The team wants the mismatch caught at extraction.",
+   "explanation": "Strict schemas stop syntax errors but not semantic ones. Extracting a calculated total beside the stated total, with a conflict flag, turns a hidden mismatch into a visible one.",
+   "eli5": {
+    "question": "An invoice says one total, but its lines add up to another. The clue: the team wants the mismatch caught when the data is read.",
+    "answer": "A shop receipt says 50, but the items add to 48. A careful clerk writes both numbers and ticks “doesn't match”. That is <b>calculated_total beside stated_total, plus conflict_detected</b>. <b>Rule: to catch inconsistent source data, extract both figures and flag the difference.</b>",
+    "options": [
+     "Asking again cannot fix a number that is wrong on the paper.",
+     "Correct. Write both numbers and tick the box when they differ.",
+     "Adding twice sometimes helps, but nobody ticks a box.",
+     "Throwing away the printed total hides the very mismatch."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think a retry will make the numbers agree. When the source itself disagrees, the model has nothing right to find. The useful step is to record both figures and say they conflict.",
+    "diagram": "stated_total, calculated_total\n  differ → conflict_detected = true",
+    "mapTitle": "Totals disagree in the source. What does extraction do?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Printed total differs from the lines",
+       "Inconsistent source",
+       "Both totals plus <code>conflict_detected</code>"
+      ],
+      [
+       "Value in a wrong format",
+       "Format slip",
+       "Retry with the specific error"
+      ],
+      [
+       "Value absent from the document",
+       "Nothing to find",
+       "Nullable field, then review"
+      ],
+      [
+       "Invalid JSON",
+       "Syntax",
+       "Tool use with a schema"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The schema has one total field, and the model copies the printed figure",
+      "means": "One field has no place to show a disagreement."
+     },
+     {
+      "quote": "The team wants the mismatch caught at extraction",
+      "means": "The decider: catch it where the data is read, with both figures kept: <b>[[0]]</b>."
+     },
+     {
+      "quote": "Some invoices print a total that does not match the sum of their line amounts",
+      "means": "The source is wrong, so retrying (<b>[[1]]</b>) cannot repair it."
+     }
+    ],
+    "rule": "Source figures disagree? Extract calculated and stated totals and flag the conflict.",
+    "guide": {
+     "obj": "4.4 Validation, retry, and feedback loops for extraction quality",
+     "quote": "Self-correction: extract calculated_total alongside stated_total; conflict_detected booleans"
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-04",
+   "sid": "s6",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.5 Refine on a sample before batching",
+   "trap": "Disproportionate fix",
+   "fam": 1,
+   "select": 1,
+   "question": "The team will run a large backlog of old shipping documents through the Message Batches API. The prompt has been tried on three clean files. An earlier backlog run gave many bad results, and the full batch had to be paid for twice. The backlog can wait a few days. What should the team do <b>first</b>?",
+   "options": [
+    {
+     "t": "Submit the whole backlog now, and resubmit only the failed ids found by <code>custom_id</code>.",
+     "why": "Works, but costly. Resubmitting by <code>custom_id</code> is sound, yet a weak prompt makes most of the first run wasted spend.",
+     "trap": "pays for the fix at full size"
+    },
+    {
+     "t": "Move the whole backlog to the standard API, which returns every result at once.",
+     "why": "Works, but gives up the saving. The standard API costs more, and the backlog can wait for batch pricing.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Send the backlog in many small batches, and edit the prompt between each one.",
+     "why": "Works, but slow. Each small batch still carries some wasted spend, and the prompt keeps changing mid-backlog.",
+     "trap": "only partly"
+    },
+    {
+     "t": "Refine the prompt on a varied sample, then submit the full backlog as one batch.",
+     "why": "Best. A varied sample shows the weak spots cheaply, so the big batch has a high first-pass success rate."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "The prompt has been tried on three clean files.",
+   "explanation": "Test the prompt on a varied sample before a large batch. It raises first-pass success and cuts the cost of resubmitting.",
+   "eli5": {
+    "question": "A big job is about to run, and the recipe was only tested on three easy cases. The clue: the last big run was paid for twice.",
+    "answer": "Before baking a thousand loaves, bake a few, with different flours, and fix the recipe. Then bake the lot. That is <b>refining on a sample before batching</b>. <b>Rule: large batch coming? Refine on a varied sample first, then submit the full run.</b>",
+    "options": [
+     "Fixing failures afterwards still pays for the first big bake.",
+     "Switching ovens costs more and gives up the discount.",
+     "Many small bakes keep changing the recipe halfway through.",
+     "Correct. Test a varied handful, fix the recipe, then bake them all."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>resubmitting failures</b> is the cure. It is a good tool, but it is a repair. The cheaper move is to make the first pass succeed by testing the prompt on varied documents.",
+    "diagram": "varied sample → refine prompt\n  → full batch → resubmit few failures",
+    "mapTitle": "Batch backlog. What comes before the big run?",
+    "map": {
+     "head": [
+      "Situation",
+      "Step",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Large latency-tolerant backlog",
+       "Refine on a varied sample, then batch",
+       "Raises first-pass success"
+      ],
+      [
+       "Some results failed",
+       "Resubmit only failed ids by <code>custom_id</code>",
+       "No need to redo good ones"
+      ],
+      [
+       "Blocking check before a merge",
+       "Standard API",
+       "Batch has no latency promise"
+      ],
+      [
+       "Prompt tested on easy files",
+       "Add varied files to the sample",
+       "Hard cases show weak spots"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The prompt has been tried on three clean files",
+      "means": "The decider: the test did not cover the messy cases, so a varied sample is the first step."
+     },
+     {
+      "quote": "the full batch had to be paid for twice",
+      "means": "A repair at full size (<b>[[0]]</b>) repeats the cost."
+     },
+     {
+      "quote": "The backlog can wait a few days",
+      "means": "Latency does not matter, so the batch route stays right and <b>[[1]]</b> gives up its saving."
+     }
+    ],
+    "rule": "Big batch ahead? Refine the prompt on a varied sample first.",
+    "guide": {
+     "obj": "4.5 Efficient batch processing strategies",
+     "quote": "Message Batches API: 50% cost savings, up to 24-hour window, no latency SLA."
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-05",
+   "sid": "s6",
+   "domain": "D4 · Prompt Engineering & Structured Output",
+   "obj": "4.6 Confidence from a verification pass for review routing",
+   "trap": "Right idea, wrong layer",
+   "fam": 4,
+   "select": 1,
+   "question": "Reviewers can check only a small share of extractions each day. Today every result is posted unless the customs-rules checker rejects it, and that checker misses misread values. The team wants reviewers to see the doubtful results first. How should review be <b>prioritised</b>?",
+   "options": [
+    {
+     "t": "Send every result from carriers with an earlier error to reviewers before any other.",
+     "why": "Works, but too coarse. Carrier history is a rough guide, and it ignores whether this result is doubtful.",
+     "trap": "too coarse"
+    },
+    {
+     "t": "Ask the extraction call to report a confidence for each field, and review the lowest first.",
+     "why": "Works, but unchecked. A model that wrote an answer is slow to doubt it, and the cutoff is a guess.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Add an independent second pass that rates how doubtful each field is, and test cutoffs on labels.",
+     "why": "Best. A separate pass rates each field fresh, and labelled files show where the cutoff really separates good from bad."
+    },
+    {
+     "t": "Pick a random tenth of each day's results, and have reviewers check those.",
+     "why": "Works, but ignores doubt. Random picks give a fair error measure, yet they do not put doubtful results first.",
+     "trap": "ignores where doubt is"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "The team wants reviewers to see the doubtful results first.",
+   "explanation": "A verification pass in which the model reports confidence with each finding can route review, once the thresholds are checked against labelled answers.",
+   "eli5": {
+    "question": "A few reviewers cannot read everything. The clue: they should see the doubtful results first.",
+    "answer": "A teacher marks only some exam papers by hand. Pupils write “I'm sure” or “not sure” beside each answer, a second teacher double-checks those notes, and the cutoff is tried on papers with known marks. That is <b>confidence from a verification pass, with calibrated routing</b>. <b>Rule: rank review by a checked confidence, not by a guess.</b>",
+    "options": [
+     "Past mistakes are a rough clue, not a sign about this paper.",
+     "A pupil rating their own answer is slow to doubt it, and the cutoff is unchecked.",
+     "Correct. A fresh check rates each answer, and known marks set the cutoff.",
+     "Marking random papers measures quality but does not put shaky ones first."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think any <b>confidence number</b> is enough. A score is only useful when a separate pass produces it and the cutoff has been checked against known answers. Without that, it is a guess.",
+    "diagram": "extract → independent verify pass\n  → confidence per field\n  → cutoff tested on labels → review",
+    "mapTitle": "Limited reviewers. How to rank their queue?",
+    "map": {
+     "head": [
+      "Need",
+      "Step",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Doubtful results first",
+       "Verification pass with confidence",
+       "A fresh pass questions the answer"
+      ],
+      [
+       "Trustworthy cutoff",
+       "Test it on labelled files",
+       "Shows where confidence is right"
+      ],
+      [
+       "Measure error of posted results",
+       "Random sample",
+       "Fair measure, not a priority list"
+      ],
+      [
+       "Rough guess by carrier",
+       "Not enough alone",
+       "Ignores each result"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The team wants reviewers to see the doubtful results first",
+      "means": "The decider: rank by doubt, not by carrier (<b>[[0]]</b>) or by chance (<b>[[3]]</b>)."
+     },
+     {
+      "quote": "that checker misses misread values",
+      "means": "A rule checker cannot rate doubt, so a model pass is needed."
+     },
+     {
+      "quote": "Reviewers can check only a small share of extractions each day",
+      "means": "Capacity is limited, so order matters."
+     }
+    ],
+    "rule": "Limited reviewers? Rate confidence in an independent pass and test the cutoff on labels.",
+    "guide": {
+     "obj": "4.6 Multi-instance and multi-pass review architectures",
+     "quote": "Independent review instances (no prior reasoning) catch subtle issues better than self-review/extended thinking."
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-06",
+   "sid": "s6",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.1 Tool results appended to the conversation",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "The extraction agent calls <code>lookup_tariff</code> to find a code for each goods line. In testing, Claude asks for the same lookup again and again and reaches the iteration cap. Logs show each lookup runs and returns a code. The loop sends only the original document on every turn. What is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Cache each lookup, and return the stored code when the same line is requested again.",
+     "why": "Works, but treats the symptom. The repeat gets cheaper, yet Claude still never sees any answer.",
+     "trap": "fixes the symptom"
+    },
+    {
+     "t": "Append each lookup request and result to the history on every turn.",
+     "why": "Best. Claude only reasons from what it is sent, so the returned code must be in the history on the next turn."
+    },
+    {
+     "t": "Lower the iteration cap, and stop the run when the same lookup repeats.",
+     "why": "Works, but hides the problem. The loop ends sooner, and the line still has no code.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Add a prompt line telling Claude to call each lookup once for each goods line.",
+     "why": "Works, but only usually works. Claude may follow it, yet it still cannot see the result it asked for.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "The loop sends only the original document on every turn.",
+   "explanation": "Tool results must be appended to the conversation history so the model can reason about the next action. Without them the model keeps asking for the same information.",
+   "eli5": {
+    "question": "Claude keeps asking for the same lookup. The clue: the loop sends only the original document each turn, so the answer never reaches Claude.",
+    "answer": "You ask a friend to check a price, and they do, but you never tell the answer to the person who asked. So the person asks again. The fix is to pass the answer back. That is <b>appending tool results to the history</b>. <b>Rule: after each tool call, add the request and the result to the messages.</b>",
+    "options": [
+     "Keeping an answer on a shelf does not hand it to the one asking.",
+     "Correct. Pass the answer back, and the question stops.",
+     "Stopping sooner leaves the question unanswered.",
+     "Asking for one lookup only is a hope, and the answer is still missing."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to blame the prompt or the cap. The logs show the tool works. The loop is not feeding results back, so Claude never learns what it asked.",
+    "diagram": "tool_use → run tool\n  → append request + result\n  → next call",
+    "mapTitle": "Loop repeats a tool call. What is missing?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Same lookup repeated, tool works",
+       "Result not in history",
+       "Append request and result"
+      ],
+      [
+       "Loop never ends",
+       "Stop test is text-based",
+       "Use stop_reason"
+      ],
+      [
+       "Tool fails",
+       "Bad input or access",
+       "Return a structured error"
+      ],
+      [
+       "Long outputs fill context",
+       "Verbose results",
+       "Trim fields"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Logs show each lookup runs and returns a code",
+      "means": "The tool works, so the fault is elsewhere."
+     },
+     {
+      "quote": "The loop sends only the original document on every turn",
+      "means": "The decider: Claude never sees the result, so history is the fix: <b>[[1]]</b>."
+     },
+     {
+      "quote": "Claude asks for the same lookup again and again",
+      "means": "The repeat is a symptom, so a cache (<b>[[0]]</b>) or a lower cap (<b>[[2]]</b>) only hides it."
+     }
+    ],
+    "rule": "Same tool call repeated? Append tool results to the history.",
+    "guide": {
+     "obj": "1.1 Design and implement agentic loops for autonomous task execution",
+     "quote": "Tool results are appended to conversation history so the model reasons about the next action."
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-07",
+   "sid": "s6",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.3 Parallel subagents in one response",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "A submission holds six independent documents. The coordinator starts one subagent for each document, but it starts them one per turn and waits for each to finish. Each subagent works correctly, yet a submission takes far too long. Which change gives the <b>largest speed-up</b>?",
+   "options": [
+    {
+     "t": "Switch the subagents to a faster, smaller model, and keep starting them one per turn.",
+     "why": "Works, but only partly. Each run gets shorter, yet the six runs still wait in a line.",
+     "trap": "only partly"
+    },
+    {
+     "t": "Merge the six documents into one subagent that reads them all in a single pass.",
+     "why": "Works, but wrong action. It removes the waiting by removing the split, and one long context mixes the documents.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Have the coordinator emit all six Task calls together in a single response.",
+     "why": "Best. Calls made in one response run in parallel, so the total time is close to the slowest document."
+    },
+    {
+     "t": "Cut each subagent's tool list to the extraction tool alone.",
+     "why": "Works, but a different problem. A smaller list helps choice, yet it does not change the one-per-turn waiting.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "it starts them one per turn and waits for each to finish",
+   "explanation": "Spawn parallel subagents by emitting multiple Task calls in one response, rather than across separate turns.",
+   "eli5": {
+    "question": "Six jobs are done one after another. The clue: the coordinator starts one helper per turn and waits.",
+    "answer": "A manager hands six forms to six helpers, but gives out one form, waits, then gives out the next. Handing all six out at once is far quicker. That is <b>multiple Task calls in one response</b>. <b>Rule: independent subtasks go out together in one coordinator response.</b>",
+    "options": [
+     "Faster helpers still queue up behind each other.",
+     "One helper doing all six removes the split, not the wait.",
+     "Correct. Hand out all six at once.",
+     "Fewer tools for each helper does not change the queue."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to speed up each subagent. The delay is not inside a subagent, it is in how they are started. Independent work should leave together.",
+    "diagram": "one response:\n  Task(doc1) Task(doc2) ... Task(doc6)\n  → run in parallel",
+    "mapTitle": "Subagents run one after another. Why?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "One subagent per turn, long wait",
+       "Spawned across turns",
+       "Several Task calls in one response"
+      ],
+      [
+       "Subagent lacks facts",
+       "Context not passed",
+       "Put findings in its prompt"
+      ],
+      [
+       "Subagent cannot be spawned",
+       "Task not allowed",
+       "Include Task in allowedTools"
+      ],
+      [
+       "Order matters between steps",
+       "Dependent work",
+       "Run in sequence"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "it starts them one per turn and waits for each to finish",
+      "means": "The decider: the waiting is in the spawning pattern, fixed by <b>[[2]]</b>."
+     },
+     {
+      "quote": "A submission holds six independent documents",
+      "means": "Independent, so nothing blocks parallel runs."
+     },
+     {
+      "quote": "Each subagent works correctly",
+      "means": "The subagent itself is fine, so a smaller model (<b>[[0]]</b>) or tool list (<b>[[3]]</b>) misses the cause."
+     }
+    ],
+    "rule": "Independent subagents? Emit all Task calls in one response.",
+    "guide": {
+     "obj": "1.3 Configure subagent invocation, context passing, and spawning",
+     "quote": "spawn parallel subagents by emitting multiple Task calls in one response"
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-08",
+   "sid": "s6",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.4 Structured handoff to a human",
+   "trap": "Wrong scope or wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "When the agent finds two documents that disagree and cannot settle it, it escalates to a clerk. The message says only “Needs review”. The clerk cannot see the agent's session and must reopen the shipment to learn what is wrong. Which change is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Attach the full conversation transcript of the session to every escalation message.",
+     "why": "Works, but buries the facts. The clerk must read a long record to find the conflict.",
+     "trap": "buries the key facts"
+    },
+    {
+     "t": "Send a structured handoff: shipment ID, the conflict, both values and sources, next step.",
+     "why": "Best. The clerk gets what they need in one place, without access to the transcript."
+    },
+    {
+     "t": "Give clerks read access to the agent's session logs, with a short guide to reading the logs in full.",
+     "why": "Works, but the wrong home. Reading logs is slow, and it leaves the handoff itself unchanged.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "Add a priority of low, medium or high to each escalation message sent to the clerks.",
+     "why": "Works, but a different problem. Priority helps ordering, yet it does not say what is wrong.",
+     "trap": "different problem"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "The clerk cannot see the agent's session",
+   "explanation": "A person who lacks the transcript needs a compact structured handoff: the identifier, the root cause, the key values and a recommended action.",
+   "eli5": {
+    "question": "The clerk only gets “Needs review”. The clue: they cannot see what the agent saw.",
+    "answer": "A nurse hands over a patient with the words “needs a look”. The next nurse has to start from zero. A good handover names the patient, the problem, the numbers and what to do next. That is a <b>structured handoff</b>. <b>Rule: when a human lacks the transcript, hand over the key facts in a structure.</b>",
+    "options": [
+     "A whole diary of the shift buries the one thing that matters.",
+     "Correct. One short note with the facts and the next step.",
+     "Letting them read the shift logs is a slow way to learn it.",
+     "A label saying how urgent it is does not say what is wrong."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to give the clerk more access. The real gap is the message. The agent already knows the cause, so it should write it down in a short, structured form.",
+    "diagram": "handoff = shipment ID + conflict\n  + values and sources + suggested action",
+    "mapTitle": "A human gets “Needs review”. What should the message hold?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Human must reopen the case",
+       "Thin escalation message",
+       "Structured handoff summary"
+      ],
+      [
+       "Human buried in text",
+       "Full transcript sent",
+       "Send the key facts only"
+      ],
+      [
+       "Wrong order of steps",
+       "Prompt-only rule",
+       "Programmatic gate"
+      ],
+      [
+       "Customer asks for a person",
+       "Explicit request",
+       "Escalate straight away"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The message says only “Needs review”",
+      "means": "The message carries no facts."
+     },
+     {
+      "quote": "The clerk cannot see the agent's session",
+      "means": "The decider: the handoff must stand alone, so a transcript (<b>[[0]]</b>) or log access (<b>[[2]]</b>) is the wrong route."
+     },
+     {
+      "quote": "must reopen the shipment to learn what is wrong",
+      "means": "The summary should already say it: <b>[[1]]</b>."
+     }
+    ],
+    "rule": "Human lacks the transcript? Send a structured handoff.",
+    "guide": {
+     "obj": "1.4 Implement multi-step workflows with enforcement and handoff patterns",
+     "quote": "compile structured handoff summaries (customer ID, root cause, refund amount, recommended action) for humans without the transcript"
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-09",
+   "sid": "s6",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.5 Accuracy by document type and field",
+   "trap": "Right idea, wrong layer",
+   "fam": 4,
+   "select": 2,
+   "question": "Accuracy on the labelled set is 97% overall, and the team wants to post high-confidence results without review. Most labelled files are common exporter invoices. Bills of lading from small ports are few, and weight fields were never scored on their own. Which <b>two steps</b> belong before review is reduced?",
+   "options": [
+    {
+     "t": "Report accuracy for each document type and each field, and check every segment holds up.",
+     "why": "Best. A strong average can hide a weak type or field, so each segment must be measured."
+    },
+    {
+     "t": "Add many more common invoices to the labelled set until the overall figure is steady.",
+     "why": "Works, but the same mix. A steadier average says nothing new about the rare types or the weight fields.",
+     "trap": "only partly"
+    },
+    {
+     "t": "Set up a weekly stratified random sample of high-confidence results, and measure their error rate.",
+     "why": "Best. A sample drawn across types measures how accurate the high-confidence results really are, and shows new error patterns."
+    },
+    {
+     "t": "Take a second model's confidence, and post results only when both models report high confidence.",
+     "why": "Works, but unchecked. Two scores are still uncalibrated, and neither shows which type or field fails.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "weight fields were never scored on their own",
+   "explanation": "An overall accuracy number can mask weak document types and fields. Measure by type and field, and keep sampling high-confidence results with a stratified sample.",
+   "eli5": {
+    "question": "The overall score looks great. The clue: rare document types and the weight fields were never scored on their own.",
+    "answer": "A school says “97% passed”, but nobody checked the small village class. Test each class on its own, and keep testing a few of the pupils who said “I'm sure”. That is <b>accuracy by segment plus stratified sampling</b>. <b>Rule: measure by type and field first, then keep sampling the high-confidence results.</b>",
+    "options": [
+     "Correct. Mark each class and each subject on its own.",
+     "More of the same big classes tells you nothing about the small one.",
+     "Correct. Keep testing a spread of pupils who said they were sure.",
+     "Two unchecked “I'm sure” notes are still a guess."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to trust a <b>high average</b>. An average hides the weak spots. Two steps are needed: measure each segment now, and keep drawing a stratified sample from the results that skip review.",
+    "diagram": "accuracy by type and field\n  → stratified sample of high-confidence\n  → then reduce review",
+    "mapTitle": "Is it safe to reduce human review?",
+    "map": {
+     "head": [
+      "Need",
+      "Step",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Weak types or fields hidden",
+       "Accuracy by document type and field",
+       "An average masks them"
+      ],
+      [
+       "Error rate of high-confidence results",
+       "Stratified random sampling",
+       "Spread across types, rare ones too"
+      ],
+      [
+       "Larger labelled set, same mix",
+       "Not enough alone",
+       "Adds no rare cases"
+      ],
+      [
+       "Two raw scores agree",
+       "Not enough alone",
+       "Uncalibrated"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Accuracy on the labelled set is 97% overall",
+      "means": "The average can hide weak segments."
+     },
+     {
+      "quote": "weight fields were never scored on their own",
+      "means": "The decider: segments need their own scores: <b>[[0]]</b>."
+     },
+     {
+      "quote": "Bills of lading from small ports are few",
+      "means": "Rare types need a stratified sample (<b>[[2]]</b>), and more common invoices (<b>[[1]]</b>) add none."
+     }
+    ],
+    "rule": "Before cutting review: measure by type and field, then keep a stratified sample.",
+    "guide": {
+     "obj": "5.5 Human review workflows and confidence calibration",
+     "quote": "Aggregate accuracy (97%) can mask poor performance on specific doc types/fields."
+    }
+   }
+  },
+  {
+   "id": "m8p-s6-10",
+   "sid": "s6",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.6 Conflicting values keep their sources",
+   "trap": "Wrong action",
+   "fam": 2,
+   "select": 1,
+   "question": "A shipment has an invoice and a bill of lading. Their gross weights differ, and the merge step keeps the invoice value and drops the other. Customs later asks which document each weight came from. What is the <b>best change</b> to the merged record?",
+   "options": [
+    {
+     "t": "Keep the value from the later-dated document, and note the choice rule in the record.",
+     "why": "Works, but picks one. A rule is tidy, yet the other value and its source are gone.",
+     "trap": "picks one arbitrarily"
+    },
+    {
+     "t": "Send each shipment with two weights to a reviewer, and store only the reviewer's choice.",
+     "why": "Works, but drops the sources. A human decision settles the field, and the record still does not show where each weight came from.",
+     "trap": "loses the sources"
+    },
+    {
+     "t": "Store the average of the two weights, with both document names in a notes field.",
+     "why": "Works, but wrong action. An average matches neither document and hides that they disagree.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Keep both weights, each with its source and date, and mark the field as conflicting.",
+     "why": "Best. Both values stay with their sources, so the conflict is visible and customs can be answered."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "Customs later asks which document each weight came from.",
+   "explanation": "Conflicting values should be annotated with source attribution, and not arbitrarily picked between. Dates stop time differences from being read as conflicts.",
+   "eli5": {
+    "question": "Two documents give two weights, and one is thrown away. The clue: customs will ask where each weight came from.",
+    "answer": "Two witnesses give different times. A good report writes both, names each witness and the time they spoke, and says they disagree. That is <b>claim-source mapping with conflict marked</b>. <b>Rule: keep conflicting values with their sources, and do not pick one in silence.</b>",
+    "options": [
+     "Choosing by date throws the other witness away.",
+     "Keeping only the judge's pick loses who said what.",
+     "An average is a time nobody said.",
+     "Correct. Write both, name each, and say they disagree."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to <b>resolve</b> the conflict early. The record then loses the facts customs will ask about. Keep both values, with sources and dates, and say plainly that they differ.",
+    "diagram": "weight_1 (invoice, date)\nweight_2 (bill of lading, date)\nconflict = true",
+    "mapTitle": "Two sources disagree. What is in the record?",
+    "map": {
+     "head": [
+      "What you observe",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "One value kept, one dropped",
+       "Silent pick",
+       "Keep both with sources"
+      ],
+      [
+       "Sources lost after merging",
+       "No claim-source mapping",
+       "Keep the mapping through the merge"
+      ],
+      [
+       "Different dates look like conflict",
+       "No dates stored",
+       "Require dates in the output"
+      ],
+      [
+       "Average of two values",
+       "Wrong action",
+       "Never invent a third value"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "the merge step keeps the invoice value and drops the other",
+      "means": "The silent pick is the fault."
+     },
+     {
+      "quote": "Customs later asks which document each weight came from",
+      "means": "The decider: the record must hold sources: <b>[[3]]</b>."
+     },
+     {
+      "quote": "Their gross weights differ",
+      "means": "A conflict, so mark it, rather than average (<b>[[2]]</b>) or choose (<b>[[0]]</b>)."
+     }
+    ],
+    "rule": "Sources disagree? Keep both values with sources and mark the conflict.",
+    "guide": {
+     "obj": "5.6 Information provenance and uncertainty in multi-source synthesis",
+     "quote": "annotate conflicting statistics with source attribution (don't arbitrarily pick one)"
+    }
+   }
+  }
+ ]
+}

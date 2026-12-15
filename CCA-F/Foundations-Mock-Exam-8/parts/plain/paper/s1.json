@@ -1,0 +1,1012 @@
+{
+ "scenarios": [
+  {
+   "id": "s1",
+   "title": "Scenario 1 — Customer Support Resolution Agent",
+   "domains": "D1 · D2 · D5",
+   "brief": "A furniture retailer runs a customer support agent on the Claude Agent SDK. Its MCP tools are <code>find_account</code>, <code>get_order</code>, <code>get_delivery_status</code>, <code>issue_refund</code>, <code>transfer_to_agent</code> and <code>log_intent</code>. The agent handles returns, billing disputes and delivery problems. It may refund up to $200 per order; larger refunds go to a human. The target is 80% first-contact resolution while knowing when to escalate."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s1-01",
+   "sid": "s1",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.1 Loop control with stop_reason",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "The agent loop stops after five rounds of tool calls and sends whatever text Claude has written. Some refund cases need six or seven lookups. Customers then get a half-finished reply. The team wants the loop to run exactly as long as the case needs. Which change to the loop is the <b>best fix</b>?",
+   "options": [
+    {
+     "t": "Ask Claude in the system prompt to finish every case within five lookups, whatever the case needs.",
+     "why": "Works, but it only usually works. Claude may try, but some cases truly need more lookups and will still fail.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Raise the round limit from five to ten, then review the logs each week to see if cases still fail.",
+     "why": "Works, but it delays the problem. Ten rounds fit more cases, but a longer case still gets cut off mid-task.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Continue on <code>tool_use</code> and stop on <code>end_turn</code>, with a safety cap as backup.",
+     "why": "Best. The API says when Claude is done. The loop follows that signal, and a cap only guards against runaway loops."
+    },
+    {
+     "t": "Send a follow-up request when the limit is hit, asking Claude to wrap up and give a final answer.",
+     "why": "Works, but it hides the problem. The reply is finished, but the work behind it is still incomplete.",
+     "trap": "delays or hides the problem"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "The agent loop stops after five rounds of tool calls",
+   "explanation": "Loop control should follow stop_reason: continue on tool_use, stop on end_turn. A fixed round count is only a safety cap.",
+   "eli5": {
+    "question": "The loop hangs up after five rounds even when Claude still has lookups to run. The clue: the stop rule is a counter, not Claude's own signal.",
+    "answer": "Picture a cashier who ends every sale after five items, even if your trolley has seven. A better rule is to wait for you to say “that's all”. Claude says it through <b>stop_reason</b>. <b>Rule: <code>tool_use</code> → run tools and go on. <code>end_turn</code> → stop.</b>",
+    "options": [
+     "Correct. Wait for the real “that's all”.",
+     "A bigger counter helps a little, but a long enough trolley still gets cut off.",
+     "Asking for fewer items works sometimes, but some trolleys are just big.",
+     "Calling the customer back to finish up leaves the sale half done."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the limit is too low</b>. But any fixed number will be wrong for some case. The API already tells the loop whether Claude is finished, in <code>stop_reason</code>.",
+    "diagram": "loop:\n  tool_use → run tools, send results, repeat\n  end_turn → stop, reply\n  cap = safety stop only",
+    "mapTitle": "What should decide when the agent loop ends?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Claude's reply says <code>end_turn</code>",
+       "Claude is done",
+       "Stop and reply to the customer"
+      ],
+      [
+       "Claude's reply says <code>tool_use</code>",
+       "Claude waits for tool results",
+       "Run the tools and loop"
+      ],
+      [
+       "A case needs more rounds than the cap",
+       "Cap is the stop rule",
+       "Use stop_reason; keep the cap as a safety net"
+      ],
+      [
+       "Loop never ends",
+       "Bug or runaway calls",
+       "A high safety cap catches it"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The agent loop stops after five rounds of tool calls and sends whatever text Claude has written.",
+      "means": "The decider. The stop rule is a counter. Raising it (<b>[[1]]</b>) only moves the cut-off."
+     },
+     {
+      "quote": "Some refund cases need six or seven lookups.",
+      "means": "Case length varies, so no fixed number fits. Asking for fewer lookups (<b>[[0]]</b>) cannot change that."
+     },
+     {
+      "quote": "Which change to the loop is the best fix?",
+      "means": "Fix the loop itself: <b>[[2]]</b>. A wrap-up request (<b>[[3]]</b>) leaves the work unfinished."
+     }
+    ],
+    "rule": "Drive the loop with stop_reason. Use a round cap only as a safety stop, never as the normal way a turn ends.",
+    "guide": {
+     "obj": "1.1 Design and implement agentic loops",
+     "quote": "Continue the loop when stop_reason == \"tool_use\"; terminate when \"end_turn\"."
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-02",
+   "sid": "s1",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.4 Programmatic prerequisites vs prompt rules",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "Policy says a refund is allowed only for a delivered order. In about 6% of chats, the agent calls <code>issue_refund</code> before <code>get_delivery_status</code> has run, and money goes out for boxes still in transit. The system prompt already lists the steps in order. Which change fixes this <b>most reliably</b>?",
+   "options": [
+    {
+     "t": "Move the step list to the top of the system prompt and mark it as required for every refund.",
+     "why": "Works, but it only usually works. A clearer prompt lowers the miss rate, but the rate stays above zero.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Add a nightly report that lists refunds issued for orders still in transit, for the team to review.",
+     "why": "Works, but it finds the problem late. The report shows the damage, but the money has already gone out.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Block <code>issue_refund</code> in code until <code>get_delivery_status</code> returns for that order.",
+     "why": "Best. A gate in code holds every time. Prompt text can be skipped in a small share of chats, and here a skip costs money."
+    },
+    {
+     "t": "Add three worked examples where the agent checks delivery status before any refund is issued.",
+     "why": "Works, but it only usually works. Examples teach the habit, but they cannot block a skipped step.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "before get_delivery_status has run, and money goes out for boxes still in transit",
+   "explanation": "When an order of steps must hold every time, enforce it in code with a prerequisite gate. Prompts and examples have a non-zero failure rate.",
+   "eli5": {
+    "question": "Sometimes the agent pays out before checking delivery. The clue: the prompt already states the order, and it still gets skipped.",
+    "answer": "A shop can put up a sign saying “ask for ID first”. Or it can lock the till until the ID is scanned. The lock works every time. Gate the refund tool the same way. <b>Rule: if a step must happen first, make the tool refuse until it has.</b>",
+    "options": [
+     "A louder sign helps, but staff can still walk past it.",
+     "A nightly count of mistakes tells you after the money left.",
+     "Correct. Lock the till until the check is done.",
+     "Showing staff examples helps, but the till still opens without the check."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a clearer prompt</b> will close the gap. The prompt already lists the steps, and 6% still skip one. Where an error costs money, the order has to be enforced in code.",
+    "diagram": "issue_refund\n  └ gate: delivery status returned?\n      no  → blocked\n      yes → allowed",
+    "mapTitle": "A step must come first. Where do I enforce it?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Order of tools must hold, errors cost money",
+       "Prompt can be skipped",
+       "Programmatic prerequisite gate"
+      ],
+      [
+       "Agent picks the wrong tool for a request",
+       "Tool descriptions unclear",
+       "Better descriptions and boundaries"
+      ],
+      [
+       "Style or tone slips sometimes",
+       "Low-stakes habit",
+       "Prompt or examples are enough"
+      ],
+      [
+       "Need to know about past misses",
+       "Detection, not prevention",
+       "Reports help, but add a gate too"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "In about 6% of chats, the agent calls issue_refund before get_delivery_status has run",
+      "means": "The decider. A prompt-driven order fails in some share of chats, so a gate is needed."
+     },
+     {
+      "quote": "The system prompt already lists the steps in order.",
+      "means": "The prompt rule is already there, so more prompt (<b>[[0]]</b>) or examples (<b>[[3]]</b>) repeat what failed."
+     },
+     {
+      "quote": "and money goes out for boxes still in transit",
+      "means": "Money is at stake, so a late report (<b>[[1]]</b>) is too slow."
+     },
+     {
+      "quote": "Which change fixes this most reliably?",
+      "means": "Only the code gate (<b>[[2]]</b>) removes the skip."
+     }
+    ],
+    "rule": "For ordering that must hold every time, block the later tool until the earlier step has completed.",
+    "guide": {
+     "obj": "1.4 Implement multi-step workflows with enforcement and handoff patterns",
+     "quote": "Block downstream tool calls until prerequisites complete"
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-03",
+   "sid": "s1",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.4 Structured handoff summaries",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "Refunds above $200 go to a person through <code>transfer_to_agent</code>. Today the agent sends the note “Customer upset about sofa.” The human agents cannot see the chat transcript, so they ask the customer to repeat everything. What should the handoff note <b>contain</b>?",
+   "options": [
+    {
+     "t": "The customer's last five messages copied into the note word for word, in order.",
+     "why": "Works, but it is only part of the story. The latest words miss the account, the cause and the recommended step.",
+     "trap": "only part of the facts"
+    },
+    {
+     "t": "The full chat transcript attached as a file, for the human agent to read in full.",
+     "why": "Works, but it buries the facts. Everything is there, but the person must dig through greetings and side talk.",
+     "trap": "too much context"
+    },
+    {
+     "t": "A structured summary: ID, root cause, amount and recommended action.",
+     "why": "Best. The human sees the transcript nowhere else, so the note must carry the facts needed to act at once."
+    },
+    {
+     "t": "A sentiment score plus a one-line label describing the customer's mood and tone.",
+     "why": "Works, but it is the wrong content. Mood helps tone, but it says nothing about the case or what to do.",
+     "trap": "wrong action"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "The human agents cannot see the chat transcript",
+   "explanation": "A handoff to a human who lacks the transcript should be a structured summary: customer ID, root cause, amount and a recommended action.",
+   "eli5": {
+    "question": "The human gets one vague line and has no chat to read. The clue: the note is the only thing they will ever see.",
+    "answer": "When a nurse hands a patient to the next shift, she does not say “patient is unwell”. She gives the name, what is wrong, what was done and what comes next. <b>Rule: write the handoff for someone who saw nothing.</b>",
+    "options": [
+     "The last few lines miss who it is and why.",
+     "Handing over the whole diary works, but the next nurse has to hunt.",
+     "Correct. Name, cause, amount and next step.",
+     "Telling them the patient's mood does not say what is wrong."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>more information is better</b>, so send everything. But a person with no transcript needs the right facts, in a form they can act on quickly.",
+    "mapTitle": "What belongs in a handoff to a human?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Human cannot see the chat",
+       "Needs the case in the note",
+       "Structured summary: ID, cause, amount, action"
+      ],
+      [
+       "Human could read the chat but it is long",
+       "Facts buried in talk",
+       "Still send a focused summary"
+      ],
+      [
+       "Mood matters for tone",
+       "Not a case fact",
+       "Add as a short extra, not the core"
+      ],
+      [
+       "Only recent messages sent",
+       "Missing account and cause",
+       "Add the structured fields"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The human agents cannot see the chat transcript",
+      "means": "The decider. The note is the only source, so it must be complete and focused."
+     },
+     {
+      "quote": "Today the agent sends the note “Customer upset about sofa.”",
+      "means": "Mood without a case. A mood label (<b>[[3]]</b>) repeats this flaw."
+     },
+     {
+      "quote": "so they ask the customer to repeat everything",
+      "means": "The cost of a thin note. Last messages (<b>[[0]]</b>) and a full file (<b>[[1]]</b>) still make people hunt."
+     },
+     {
+      "quote": "What should the handoff note contain?",
+      "means": "Pick the structured summary: <b>[[2]]</b>."
+     }
+    ],
+    "rule": "Hand off with a structured summary: customer ID, root cause, amount and recommended action.",
+    "guide": {
+     "obj": "1.4 Implement multi-step workflows with enforcement and handoff patterns",
+     "quote": "compile structured handoff summaries (customer ID, root cause, refund amount, recommended action) for humans without the transcript"
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-04",
+   "sid": "s1",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.5 PostToolUse hooks for normalisation",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "<code>get_order</code> returns delivery dates as Unix timestamps, as day-month-year text and as ISO strings. Returns are allowed within 30 days, and the agent sometimes counts the days wrongly. The order system belongs to another team and cannot be changed. Which fix is <b>best</b>?",
+   "options": [
+    {
+     "t": "Add a <code>days_since</code> tool that Claude calls after each order lookup to count the days.",
+     "why": "Works, but it is overbuilt. A new tool adds a call every time and still leaves mixed formats in the results.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Wrap the order lookup in a retry that reads the order again when a date looks odd to the agent.",
+     "why": "Works, but it does the wrong thing. A second read returns the same mixed formats.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Describe the three date formats in the system prompt and ask Claude to convert them before counting days.",
+     "why": "Works, but it only usually works. Claude will convert most dates, but date maths in its head can still slip.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Add a PostToolUse hook that converts every date to one format before Claude reads it.",
+     "why": "Best. The hook fixes the data in code, on every call, and leaves the other team's system alone."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 2,
+   "decider": "returns delivery dates as Unix timestamps, as day-month-year text and as ISO strings",
+   "explanation": "PostToolUse hooks normalise tool results before the model sees them. This is a deterministic fix that does not rely on the model.",
+   "eli5": {
+    "question": "The same field arrives in three shapes and the agent miscounts. The clue: we cannot touch the source, but we can touch what Claude receives.",
+    "answer": "Imagine receipts in three currencies. You would convert them at the door, before the accountant sees them. A <b>PostToolUse hook</b> is that door. <b>Rule: clean messy tool output in a hook, not in the prompt.</b>",
+    "options": [
+     "Hiring a currency clerk adds a step on every receipt.",
+     "Reading the same receipt again gives the same currency.",
+     "Asking the accountant to convert in their head works, but errors slip in.",
+     "Correct. Convert at the door."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>Claude should handle the formats</b>. It can, most of the time. But date arithmetic on mixed formats needs a guaranteed clean input, and a hook gives that.",
+    "mapTitle": "Tool output is messy. Where do I fix it?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Mixed formats, source cannot change",
+       "Data shape problem",
+       "PostToolUse hook normalises"
+      ],
+      [
+       "Block a policy-breaking call",
+       "Needs interception",
+       "Pre-call hook that denies it"
+      ],
+      [
+       "Output is clean but Claude misreads it",
+       "Instruction gap",
+       "Prompt or examples"
+      ],
+      [
+       "Results too long",
+       "Verbose output",
+       "Trim fields in a hook or the tool"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "returns delivery dates as Unix timestamps, as day-month-year text and as ISO strings",
+      "means": "The decider. Three formats in one field is a data problem for code."
+     },
+     {
+      "quote": "the agent sometimes counts the days wrongly",
+      "means": "Wrong counts come from messy input. A prompt note (<b>[[2]]</b>) leaves some misses."
+     },
+     {
+      "quote": "cannot be changed",
+      "means": "The source stays as is, so the fix goes between the tool and Claude: <b>[[3]]</b>."
+     }
+    ],
+    "rule": "Use a PostToolUse hook to normalise tool results before the model reads them.",
+    "guide": {
+     "obj": "1.5 Apply Agent SDK hooks for tool call interception and data normalization",
+     "quote": "PostToolUse hooks intercept results for transformation before the model sees them."
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-05",
+   "sid": "s1",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.3 Scoped tool access per role",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "The returns subagent is given all twelve tools the support agent has. Some of them change customer bills. In several chats the returns subagent called <code>adjust_invoice</code> on its own and altered a bill. The coordinator should handle billing work. Which change is <b>best</b>?",
+   "options": [
+    {
+     "t": "Give it only the tools its role needs and pass billing work to the coordinator.",
+     "why": "Best. A tool the subagent does not hold cannot be misused. Scoped access also makes its tool choice simpler."
+    },
+    {
+     "t": "Rename <code>adjust_invoice</code> to <code>billing_adjust_invoice</code> so its purpose is clearer.",
+     "why": "Works, but it is a different problem. A clearer name helps selection between similar tools, but it does not remove access.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Require a human to approve every <code>adjust_invoice</code> call that any agent tries to make.",
+     "why": "Works, but it is overbuilt. Approval catches misuse late, and it adds work for people on valid billing calls too.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Add a line to the returns subagent's prompt that forbids it from making any billing tool calls.",
+     "why": "Works, but it only usually works. The tool is still available, so a stray call is still possible.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 3,
+   "decider": "The returns subagent is given all twelve tools",
+   "explanation": "Give each agent the tools its role needs, with limited cross-role tools for high-frequency needs. Misuse falls when the wrong tools are not there.",
+   "eli5": {
+    "question": "A returns helper holds a billing tool and uses it. The clue: it was handed every tool, not just returns tools.",
+    "answer": "A shop assistant on the returns desk does not need the keys to the billing office. Hand them only the keys for their job. <b>Rule: scope tools to the role.</b>",
+    "options": [
+     "Correct. Give only the keys for the job.",
+     "A clearer label on the key does not take the key away.",
+     "Asking a manager for every key use slows valid work too.",
+     "A note saying “don't use the billing keys” still leaves them in the pocket."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a rule in the prompt</b> is enough. But an agent with a tool will sometimes use it. The surest limit is not to hand over the tool.",
+    "mapTitle": "An agent misuses a tool. What is the fix?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Agent holds tools outside its role",
+       "Too broad access",
+       "Scope tools to the role"
+      ],
+      [
+       "Role needs one outside tool often",
+       "Gap in scope",
+       "Give a narrow cross-role tool"
+      ],
+      [
+       "Rare complex outside need",
+       "Not worth a tool",
+       "Route it through the coordinator"
+      ],
+      [
+       "Two similar tools get confused",
+       "Weak descriptions",
+       "Improve descriptions"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The returns subagent is given all twelve tools the support agent has.",
+      "means": "The decider. The access is too wide for the role."
+     },
+     {
+      "quote": "In several chats the returns subagent called adjust_invoice on its own and altered a bill.",
+      "means": "The misuse is a result of access. A prompt ban (<b>[[3]]</b>) leaves the tool in reach."
+     },
+     {
+      "quote": "The coordinator should handle billing work.",
+      "means": "The route already exists, so remove the tool and pass billing up: <b>[[0]]</b>."
+     }
+    ],
+    "rule": "Scope each agent's tools to its role. Add narrow cross-role tools only for frequent needs.",
+    "guide": {
+     "obj": "2.3 Distribute tools appropriately across agents and configure tool choice",
+     "quote": "Scoped access; limited cross-role tools for high-frequency needs."
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-06",
+   "sid": "s1",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.3 tool_choice forced selection",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "Every inbound chat must start with a <code>log_intent</code> call so the dashboard counts it. Claude sometimes opens with a greeting and calls the tool late or skips it. After that first call, Claude should choose its tools freely. Which <code>tool_choice</code> setup <b>fits best</b>?",
+   "options": [
+    {
+     "t": "Check the first reply and resend with a reminder when <code>log_intent</code> is missing from it.",
+     "why": "Works, but it comes too late. The miss is caught after the fact, at the cost of an extra request.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Force <code>log_intent</code> by name on the first request, then use <code>auto</code> afterwards.",
+     "why": "Best. A forced choice makes that one tool run first, and auto afterwards leaves Claude free to pick."
+    },
+    {
+     "t": "Set <code>any</code> on the first request and rely on Claude to pick <code>log_intent</code> itself.",
+     "why": "Works, but it is the wrong setting. With any, Claude must call a tool but may pick a different one.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Keep <code>auto</code> and add a line telling Claude to call <code>log_intent</code> before anything else.",
+     "why": "Works, but it only usually works. Under auto, Claude may still reply in text or call another tool.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 2,
+   "decider": "Every inbound chat must start with a log_intent call",
+   "explanation": "tool_choice forced selection makes a named tool run first. Later turns go back to auto so Claude can choose.",
+   "eli5": {
+    "question": "One specific tool must run first, then Claude is free. The clue: it is a named tool, not just any tool.",
+    "answer": "At a gym, the first thing everyone must do is scan their card. After that they use any machine. Forcing the scan is <b>forced selection</b>. <b>Rule: any = must call some tool. Forced = must call this named tool. Auto = free.</b>",
+    "options": [
+     "Calling them back after they walked in costs a second trip.",
+     "Correct. Force the scan, then let them roam.",
+     "“Scan something” lets them scan the wrong thing.",
+     "A sign saying scan first works for most people."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>any</b> is the strongest setting. It makes Claude call a tool, but not <i>which</i> tool. When one named tool must come first, only forced selection says so.",
+    "mapTitle": "Which tool_choice setting fits?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Some tool must be called, Claude picks",
+       "Text reply is allowed under auto",
+       "any"
+      ],
+      [
+       "One named tool must run first",
+       "Need a specific tool",
+       "Forced selection, then auto"
+      ],
+      [
+       "Normal chat, tools optional",
+       "No requirement",
+       "auto"
+      ],
+      [
+       "Rule is a strong preference only",
+       "Soft guidance",
+       "Prompt line (but it can miss)"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Every inbound chat must start with a log_intent call",
+      "means": "The decider. One named tool must come first, so any (<b>[[2]]</b>) is not enough."
+     },
+     {
+      "quote": "Claude sometimes opens with a greeting and calls the tool late or skips it.",
+      "means": "Under auto a text reply is allowed. A prompt line (<b>[[3]]</b>) cannot remove that."
+     },
+     {
+      "quote": "After that first call, Claude should choose its tools freely.",
+      "means": "So the force is for the first request only: <b>[[1]]</b>."
+     }
+    ],
+    "rule": "Force a named tool for the step that must come first. Return to auto afterwards.",
+    "guide": {
+     "obj": "2.3 Distribute tools appropriately across agents and configure tool choice",
+     "quote": "\"auto\" (may return text), \"any\" (must call a tool), forced (specific named tool)."
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-07",
+   "sid": "s1",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.2 Access failure vs valid empty result",
+   "trap": "Treating the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "For about 2% of lookups, <code>get_order</code> times out. The tool then returns an empty list, and the agent tells the customer no order was found. A real no-match returns the same empty list. Which change to the tool is <b>best</b>?",
+   "options": [
+    {
+     "t": "Return the message “search unavailable” for any lookup that finds nothing, and log the call.",
+     "why": "Works, but it is too generic. It hides the difference between a failure and a real no-match, and wrongly flags valid empty results.",
+     "trap": "hides the problem"
+    },
+    {
+     "t": "Return a structured error with failure type and a retry flag, and keep empty lists for real no-matches.",
+     "why": "Best. The agent can retry or escalate on an error, and an empty list now truly means no match."
+    },
+    {
+     "t": "Tell the agent in the prompt to ask the customer for the order number after any empty result it gets.",
+     "why": "Works, but it only fixes the wording. Each empty result is treated the same, and failed lookups are still not reported.",
+     "trap": "wrong layer"
+    },
+    {
+     "t": "Retry the lookup three times inside the tool and return an empty list if all three attempts fail.",
+     "why": "Works, but it hides the failure. Retries help brief outages, but a final failure still looks like no order.",
+     "trap": "delays or hides the problem"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 3,
+   "decider": "The tool then returns an empty list, and the agent tells the customer no order was found.",
+   "explanation": "Separate access failures from valid empty results. Return structured error context for failures, so the agent can choose retry or escalate.",
+   "eli5": {
+    "question": "A timeout and a true no-match look the same. The clue: the same empty list means two different things.",
+    "answer": "If the post office says “no letters” both when the mailbox is empty and when the door is stuck, you cannot tell what happened. The system must say “door stuck, try again”. <b>Rule: failure = error with detail. Empty = a real, successful answer.</b>",
+    "options": [
+     "Saying “unavailable” for an empty box gives wrong news.",
+     "Correct. A stuck door and an empty box get different answers.",
+     "Asking for the order number treats a stuck door like an empty box.",
+     "Trying the door three times and then saying “empty” still lies."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>retrying more</b> would fix it. But the real issue is that a failure is being reported as success. The agent cannot choose well when both cases look the same.",
+    "mapTitle": "Is the tool result a failure or a real empty answer?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Timeout, nothing returned",
+       "Access failure",
+       "Structured error with retryable flag"
+      ],
+      [
+       "Query worked, no matches",
+       "Valid empty result",
+       "Return empty, as success"
+      ],
+      [
+       "Transient error",
+       "Often fixable locally",
+       "Retry locally, then report with what was tried"
+      ],
+      [
+       "Generic “unavailable”",
+       "Hides context",
+       "Add type, attempt and alternatives"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "For about 2% of lookups, get_order times out.",
+      "means": "These are access failures, not empty answers."
+     },
+     {
+      "quote": "The tool then returns an empty list, and the agent tells the customer no order was found.",
+      "means": "The decider. A failure is reported as success, so retries (<b>[[3]]</b>) that end in an empty list keep the lie."
+     },
+     {
+      "quote": "A real no-match returns the same empty list.",
+      "means": "Both cases collide. Only a distinct error (<b>[[1]]</b>) separates them."
+     }
+    ],
+    "rule": "Report failures as structured errors. Keep an empty result only for a real no-match.",
+    "guide": {
+     "obj": "2.2 Write structured error responses for MCP tools",
+     "quote": "distinguish access failures from valid empty results"
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-08",
+   "sid": "s1",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.1 Sliding window and case facts",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "Chats often run past sixty turns. To stay within the context window, the app keeps only the last twelve turns. After that, the agent forgets the order number, the refund amount and the agreed remedy, and asks the customer again. Which change <b>fits best</b>?",
+   "options": [
+    {
+     "t": "Summarise older turns into one paragraph and place it at the start of the window.",
+     "why": "Works, but it can lose exact values. A summary may blur amounts and numbers, and those are the facts that matter.",
+     "trap": "loses exact values"
+    },
+    {
+     "t": "Raise the window from twelve to thirty turns and check in the logs whether repeats drop.",
+     "why": "Works, but it only delays the problem. Longer chats will still push the facts out, and the window costs more.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Put order, amount and remedy in a case-facts block in each prompt, outside the window.",
+     "why": "Best. The key facts stay exact and always present, while older chat can fall out of the window."
+    },
+    {
+     "t": "Tell the agent in the prompt to restate the key details every few turns of the chat.",
+     "why": "Works, but it only usually works. Repeats fill the window with clutter, and one missed repeat loses the fact.",
+     "trap": "only usually works"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "keeps only the last twelve turns",
+   "explanation": "A sliding window drops old turns. Keep transactional facts in a persistent case-facts block outside the window and any summaries.",
+   "eli5": {
+    "question": "The window drops early turns, and the order details go with them. The clue: those details are short, exact and needed every turn.",
+    "answer": "A notebook with only the last page visible loses what you wrote on page one. Write the key facts on a sticky note on the cover, and they stay in view. <b>Rule: window for talk, case-facts block for exact facts.</b>",
+    "options": [
+     "A summary of old pages may smudge the numbers.",
+     "A longer notebook window just delays the loss.",
+     "Correct. Put the facts on a sticky note.",
+     "Rewriting facts every few pages clutters the notebook."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a bigger window</b> solves forgetting. It only moves the edge. Exact facts such as amounts and order numbers belong outside the window, where they cannot fall off.",
+    "mapTitle": "Something important falls out of context. What do I do?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Exact facts lost as chat grows",
+       "Window drops old turns",
+       "Case-facts block outside the window"
+      ],
+      [
+       "Whole history too large",
+       "Cost and size",
+       "Window older turns, keep facts block"
+      ],
+      [
+       "Old detail needed loosely",
+       "Meaning, not exact values",
+       "Summary may be enough"
+      ],
+      [
+       "Tool results bulky",
+       "Noise in context",
+       "Trim to relevant fields"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Chats often run past sixty turns.",
+      "means": "Chats outgrow any window, so a larger one (<b>[[1]]</b>) will fail later."
+     },
+     {
+      "quote": "the app keeps only the last twelve turns",
+      "means": "The decider. A window drops older turns, and the facts go with them."
+     },
+     {
+      "quote": "the agent forgets the order number, the refund amount and the agreed remedy",
+      "means": "These are exact facts. A summary (<b>[[0]]</b>) can blur them, and repeats (<b>[[3]]</b>) can miss."
+     }
+    ],
+    "rule": "Keep exact case facts in a persistent block in every prompt, outside window and summaries.",
+    "guide": {
+     "obj": "5.1 Manage conversation context to preserve critical information across long interactions",
+     "quote": "Extract transactional facts into a persistent \"case facts\" block"
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-09",
+   "sid": "s1",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.2 Multiple matches need clarification",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "A customer writes, “My latest order never came. My name is Priya Shah.” <code>find_account</code> returns three accounts with that name in different cities. The agent picks the one with the newest order and starts a refund. Which change is <b>best</b>?",
+   "options": [
+    {
+     "t": "Tell the agent to ask for another identifier, such as email or postcode, when accounts match.",
+     "why": "Best. Asking removes the guess. The agent only proceeds once one account is clearly the customer's."
+    },
+    {
+     "t": "Change <code>find_account</code> to return only the closest single match by name similarity.",
+     "why": "Works, but it hides the ambiguity. The agent never learns there were three candidates.",
+     "trap": "delays or hides the problem"
+    },
+    {
+     "t": "Send every name-only request to a human agent without trying to resolve it first.",
+     "why": "Works, but it is overbuilt. Many such cases need only one more identifier, and the agent could finish them.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Have the agent rank the matches by recent activity and confirm the top one with the customer.",
+     "why": "Works, but it still guesses. Ranking is a heuristic, and it can steer the agent toward the wrong account.",
+     "trap": "wrong action"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 3,
+   "decider": "returns three accounts with that name in different cities",
+   "explanation": "When tool results return multiple matches, ask for more identifiers rather than choosing by heuristic.",
+   "eli5": {
+    "question": "Three Priya Shahs, and the agent guessed. The clue: a guess can refund the wrong person.",
+    "answer": "A receptionist who finds three “Priya Shah” cards should ask for a date of birth, not pick the newest card. <b>Rule: more than one match → ask for another identifier.</b>",
+    "options": [
+     "Correct. Ask for one more detail.",
+     "Hiding the other two cards removes the clue.",
+     "Sending everyone to the manager is more than needed.",
+     "Picking the top card and checking is still a guess."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the best guess is good enough</b>. But a refund to the wrong account is costly and hard to reverse. When the data is ambiguous, the agent should ask.",
+    "mapTitle": "The lookup finds several people. What now?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Several matches",
+       "Ambiguous identity",
+       "Ask for an extra identifier"
+      ],
+      [
+       "One clear match",
+       "Identity settled",
+       "Proceed"
+      ],
+      [
+       "Customer asks for a human",
+       "Explicit request",
+       "Escalate at once"
+      ],
+      [
+       "Policy is silent on request",
+       "Policy gap",
+       "Escalate"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "returns three accounts with that name in different cities",
+      "means": "The decider. More than one match means identity is not settled."
+     },
+     {
+      "quote": "The agent picks the one with the newest order and starts a refund.",
+      "means": "A heuristic choice. Ranking (<b>[[3]]</b>) is the same guess in a new form."
+     },
+     {
+      "quote": "Which change is best?",
+      "means": "Ask, then proceed: <b>[[0]]</b>. Escalating all of these (<b>[[2]]</b>) is more than needed."
+     }
+    ],
+    "rule": "With several matches, ask for more identifiers. Do not choose by heuristic.",
+    "guide": {
+     "obj": "5.2 Design effective escalation and ambiguity resolution patterns",
+     "quote": "Multiple customer matches → ask for identifiers (not heuristic selection)."
+    }
+   }
+  },
+  {
+   "id": "m8p-s1-10",
+   "sid": "s1",
+   "domain": "D5 · Context Management & Reliability",
+   "obj": "5.1 Trimming verbose tool output",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "Each <code>get_order</code> result has more than forty fields, such as warehouse codes and carrier history. Return decisions need only five: status, items, price, delivery date and return window. Long chats fill up with these results, and early facts get missed. Which change is <b>best</b>?",
+   "options": [
+    {
+     "t": "Tell Claude in the system prompt to ignore fields that do not matter for returns.",
+     "why": "Works, but it still costs context. Claude can ignore the fields, but they have already filled the window.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Summarise each order result into a paragraph with a separate Claude call.",
+     "why": "Works, but it is overbuilt. A second call per lookup adds cost and delay, and a summary can blur values.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Cut the number of turns the app keeps in the window from twenty to ten.",
+     "why": "Works, but it is a different problem. Fewer turns saves space, but it also drops useful chat and keeps the junk fields.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Trim each result to the five return fields before it joins the chat.",
+     "why": "Best. The extra fields never use any context, and the facts that matter stay in view."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "Long chats fill up with these results",
+   "explanation": "Trim verbose tool outputs to relevant fields before they accumulate in context.",
+   "eli5": {
+    "question": "Forty fields come back and five matter. The clue: the other thirty-five are filling the window.",
+    "answer": "If you ask a friend for a phone number and they read out a whole phone book, you must hold all of it. Better to hear only the number. <b>Rule: cut tool output to the fields you need before Claude holds it.</b>",
+    "options": [
+     "Asking Claude to ignore fields does not free the space.",
+     "A summary call per order costs extra.",
+     "Dropping chat turns throws away the wrong thing.",
+     "Correct. Keep only the five fields."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>Claude can just ignore extra fields</b>. It can, but they still take up room in the window and push earlier facts out. The fix is to keep them from entering.",
+    "mapTitle": "Tool output is bloated. What helps?",
+    "map": {
+     "head": [
+      "Situation",
+      "Cause",
+      "Fix"
+     ],
+     "rows": [
+      [
+       "Many unused fields",
+       "Context filled with noise",
+       "Trim to relevant fields before adding"
+      ],
+      [
+       "Old chat too long",
+       "Window overflow",
+       "Window older turns, keep a facts block"
+      ],
+      [
+       "Results come in the middle of long input",
+       "Position effect",
+       "Put key summary first, add headers"
+      ],
+      [
+       "Need exact values",
+       "Summary may blur",
+       "Keep values, trim the rest"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Each get_order result has more than forty fields",
+      "means": "The decider. Most of each result is not needed."
+     },
+     {
+      "quote": "Return decisions need only five",
+      "means": "So the fix is a known short list. A prompt line (<b>[[0]]</b>) leaves all forty in context."
+     },
+     {
+      "quote": "Long chats fill up with these results, and early facts get missed.",
+      "means": "The cost is in the window. Dropping turns (<b>[[2]]</b>) is a neighbouring fix, not this one."
+     }
+    ],
+    "rule": "Trim tool results to the relevant fields before they join the conversation.",
+    "guide": {
+     "obj": "5.1 Manage conversation context to preserve critical information across long interactions",
+     "quote": "trim verbose tool outputs to relevant fields"
+    }
+   }
+  }
+ ]
+}

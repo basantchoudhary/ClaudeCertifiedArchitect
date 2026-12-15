@@ -1,0 +1,1016 @@
+{
+ "scenarios": [
+  {
+   "id": "s4",
+   "title": "Scenario 4 — Developer Productivity with Claude",
+   "domains": "D2 · D3 · D1",
+   "brief": "A freight-forwarding company's platform team uses Claude Code on a large Go service with a Vue front end. Engineers read and change code with the built-in tools: Read, Write, Edit, Bash, Grep and Glob. MCP servers connect Claude to Jira and a read-only Snowflake sandbox. Some engineers also script Claude with the Agent SDK for internal tools."
+  }
+ ],
+ "questions": [
+  {
+   "id": "m8p-s4-01",
+   "sid": "s4",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.5 Glob for file name patterns",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "An engineer is adding a new field to every database migration test. The test files end in <code>_migration_test.go</code> and sit in many service folders. Claude needs the full list of those files before it edits any of them. Which built-in tool should Claude use to <b>list them</b>?",
+   "options": [
+    {
+     "t": "Grep for the word migration across the repository, then keep the file names that appear.",
+     "why": "Works, but wrong action. Grep searches inside files, so it also returns files that only mention the word and can miss test files that don't.",
+     "trap": "wrong action"
+    },
+    {
+     "t": "Read each service folder in turn and write down the files that look like migration tests.",
+     "why": "Works, but heavier than needed. Reading folders by hand covers every service and still depends on spotting names by eye.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Bash with a directory listing command, then Read the output to pick out matching names.",
+     "why": "Works, but heavier than needed. A shell listing finds the files, yet Glob is the built-in made for name patterns and needs no output to sift.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Glob with a pattern that matches names ending in <code>_migration_test.go</code> anywhere.",
+     "why": "Best. Glob matches file paths by pattern, so one call returns every matching file wherever it sits."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 0,
+   "decider": "The test files end in _migration_test.go and sit in many service folders.",
+   "explanation": "Finding files by name or extension pattern is a path question, so Glob is the direct tool. Grep looks inside files and is for content.",
+   "eli5": {
+    "question": "Someone needs a list of every file with a certain ending to its name. The clue: <i>the test files end in _migration_test.go</i>, so the name alone tells you which files they are.",
+    "answer": "If you want every red folder in a cupboard, you look at the colours on the outside. You don't open each one. <b>Glob</b> looks at file names and paths. <b>Grep</b> opens files and searches the words inside. Here the names tell you everything, so use the name pattern. <b>Rule: file names or paths → Glob. Words inside files → Grep.</b>",
+    "options": [
+     "Searching for a word finds files that talk about migrations, not files with that name.",
+     "Opening folders by hand works, but it is slow and easy to get wrong.",
+     "A shell listing finds them too, but there is a tool made for exactly this.",
+     "Correct. One name pattern returns every matching file."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>any search tool will do</b>, since they all find things. But each built-in tool answers a different question. Here the question is about <b>file names</b>, and that is exactly what Glob answers.",
+    "diagram": "Glob **/*_migration_test.go\n  -> list of paths, no file opened\nGrep \"migration\"\n  -> files whose text mentions it",
+    "mapTitle": "Which built-in tool fits?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Files whose name matches a pattern",
+       "Glob",
+       "Matches paths, not contents"
+      ],
+      [
+       "Every place a word or name appears",
+       "Grep",
+       "Searches inside files"
+      ],
+      [
+       "Understand one file",
+       "Read",
+       "Loads the full file"
+      ],
+      [
+       "List files by running a command",
+       "Bash",
+       "Works, but Glob is built for it"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The test files end in _migration_test.go and sit in many service folders",
+      "means": "The files are identified by their names, in many folders: a path-pattern job."
+     },
+     {
+      "quote": "Claude needs the full list of those files",
+      "means": "The deliverable is a list of files, not a list of matching lines. Grep (<b>[[0]]</b>) gives matches in content."
+     },
+     {
+      "quote": "Which built-in tool should Claude use to list them?",
+      "means": "One Glob call: <b>[[3]]</b>. A shell listing (<b>[[2]]</b>) is more steps for the same result."
+     }
+    ],
+    "rule": "File names or extension patterns → Glob. Words inside files → Grep.",
+    "guide": {
+     "obj": "2.5 Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob)",
+     "quote": "Grep = content search; Glob = file path patterns"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-02",
+   "sid": "s4",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.4 MCP project scope and env var expansion",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "The team wants every engineer to use the same Jira MCP server in Claude Code. It needs each person's API token, and tokens must stay out of the repository. Today each engineer adds the server by hand to a personal config, and the setups keep drifting apart. Where should the server be <b>configured</b>?",
+   "options": [
+    {
+     "t": "In <code>.mcp.json</code> in the repository, with the token read from a variable.",
+     "why": "Best. The shared file gives everyone the same server, and the variable keeps each person's token out of the repository."
+    },
+    {
+     "t": "In each engineer's user-level <code>~/.claude.json</code>, following a written setup page.",
+     "why": "Works, but wrong home. User-level config suits personal servers; a shared team server then drifts as people follow the page differently.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "In the repository's <code>.mcp.json</code>, with one shared team token written into the file.",
+     "why": "Works, but puts a secret in the repo. Setups match, yet the token is now committed for everyone and every copy of the repository.",
+     "trap": "secret in the repo"
+    },
+    {
+     "t": "In a team script that registers the server in each engineer's user-level config.",
+     "why": "Works, but drifts again. The script adds the server once, so later changes reach only the people who run it again.",
+     "trap": "drifts again"
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "runnerUp": 1,
+   "decider": "Tokens must stay out of the repository.",
+   "explanation": "Shared team tooling belongs in a project-level .mcp.json. Environment variable expansion supplies each person's token without committing a secret.",
+   "eli5": {
+    "question": "A team wants one shared server setup, but each person has a private key. The clue: <i>tokens must stay out of the repository</i>, so the shared file can't hold them.",
+    "answer": "Think of a shared house key box that holds a note saying \"use your own key from your pocket\". The note is shared, the keys are not. A project-level <b>.mcp.json</b> is the shared note. An <b>environment variable</b> is the key in each pocket. <b>Rule: shared server in .mcp.json, secret by environment variable. Personal or trial servers go in user config.</b>",
+    "options": [
+     "Correct. One shared file, and each person supplies their own token.",
+     "Personal config is for personal servers, and copies drift apart.",
+     "Every copy of the repository would now hold the token.",
+     "A script runs once, so later changes miss people."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the secret is the problem</b>, so keeping everything personal is safest. But the real need is a <b>shared setup</b> and a <b>private token</b>. Two features give both: a project-level file and variable expansion.",
+    "diagram": ".mcp.json (shared, in the repo)\n  token: ${JIRA_TOKEN}\nengineer's shell\n  JIRA_TOKEN=their own value",
+    "mapTitle": "Where does this MCP setting go?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Team tool everyone uses",
+       "Project <code>.mcp.json</code>",
+       "Shared and versioned"
+      ],
+      [
+       "Credential in that shared file",
+       "Environment variable reference",
+       "No committed secret"
+      ],
+      [
+       "Personal or trial server",
+       "User-level <code>~/.claude.json</code>",
+       "Stays on one machine"
+      ],
+      [
+       "Setup copied by hand",
+       "Drifts",
+       "Nothing keeps copies equal"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The team wants every engineer to use the same Jira MCP server in Claude Code",
+      "means": "A shared team tool: project scope, not user scope (<b>[[1]]</b>)."
+     },
+     {
+      "quote": "tokens must stay out of the repository",
+      "means": "The decider. A written-in token (<b>[[2]]</b>) breaks it; a variable does not."
+     },
+     {
+      "quote": "the setups keep drifting apart",
+      "means": "Hand setups and scripts (<b>[[3]]</b>) drift. One shared file does not."
+     }
+    ],
+    "rule": "Shared server → project .mcp.json. Secrets → environment variable expansion.",
+    "guide": {
+     "obj": "2.4 Integrate MCP servers into Claude Code and agent workflows",
+     "quote": "project-level .mcp.json (shared) vs user-level ~/.claude.json (personal/experimental)"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-03",
+   "sid": "s4",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.4 MCP resources for content catalogs",
+   "trap": "Fixing the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "Engineers ask Claude to write queries against the Snowflake sandbox. Before each query, Claude calls the server's tools several times just to learn which tables and columns exist. This slows every request. The team wants Claude to see the available tables from the start. What should the MCP server <b>add</b>?",
+   "options": [
+    {
+     "t": "A <code>list_schema</code> tool that returns every table and column in one call.",
+     "why": "Works, but wrong interface. It cuts the calls to one, yet Claude still has to call it before each query to see the tables.",
+     "trap": "wrong interface"
+    },
+    {
+     "t": "A resource that exposes the catalog of tables and columns.",
+     "why": "Best. A resource gives Claude the catalog up front, so it stops making discovery calls before it writes the query."
+    },
+    {
+     "t": "A copy of the table list pasted into the root <code>CLAUDE.md</code> by hand.",
+     "why": "Works, but goes stale. The list loads every session, yet it drifts from the real sandbox as tables change.",
+     "trap": "goes stale"
+    },
+    {
+     "t": "A cache in the server so each discovery call returns faster.",
+     "why": "Works, but fixes the symptom. Each call gets quicker, but Claude still makes the same number of them.",
+     "trap": "fixes the symptom"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "Claude calls the server's tools several times just to learn which tables and columns exist.",
+   "explanation": "MCP resources expose content catalogs such as schemas, so the agent can see what data exists without exploratory tool calls.",
+   "eli5": {
+    "question": "Claude keeps asking questions just to find out what exists. The clue: <i>several times just to learn which tables and columns exist</i>, so what it needs is a menu.",
+    "answer": "A restaurant puts the menu on the table, so you don't ask the waiter about each dish one by one. An MCP <b>resource</b> is the menu: a catalog the agent can see. A <b>tool</b> is the waiter: it does things. <b>Rule: catalogs of what exists → resource. Actions → tool.</b>",
+    "options": [
+     "One call is better than many, but it is still a call before every query.",
+     "Correct. The menu is on the table from the start.",
+     "A pasted list works, but it goes out of date.",
+     "Faster answers to the same questions are still the same number of questions."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the slow calls are the fault</b>, so making them faster or fewer is the fix. The real fault is that Claude has <b>no catalog to look at</b>. A resource supplies the catalog; a tool is for doing things.",
+    "diagram": "resource: snowflake://schema\n  tables + columns, visible up front\ntool: run_query(sql)\n  does the work",
+    "mapTitle": "Resource or tool?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "What data exists (tables, issues, docs)",
+       "Resource",
+       "A catalog to look at"
+      ],
+      [
+       "Run a query or change something",
+       "Tool",
+       "An action"
+      ],
+      [
+       "List kept in CLAUDE.md",
+       "Hand copy",
+       "Goes stale"
+      ],
+      [
+       "Faster discovery calls",
+       "Cache",
+       "Same number of calls"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Claude calls the server's tools several times just to learn which tables and columns exist",
+      "means": "The calls are exploration, not work. That is the job a catalog resource removes."
+     },
+     {
+      "quote": "This slows every request",
+      "means": "A single list tool (<b>[[0]]</b>) or a cache (<b>[[3]]</b>) still leaves a step before every request."
+     },
+     {
+      "quote": "The team wants Claude to see the available tables from the start",
+      "means": "The decider: visible from the start means a resource (<b>[[1]]</b>)."
+     }
+    ],
+    "rule": "Content catalogs → MCP resources. Actions → tools.",
+    "guide": {
+     "obj": "2.4 Integrate MCP servers into Claude Code and agent workflows",
+     "quote": "MCP resources expose content catalogs (issue summaries, doc hierarchies, schemas) to reduce exploratory tool calls"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-04",
+   "sid": "s4",
+   "domain": "D2 · Tool Design & MCP",
+   "obj": "2.1 Tool names and descriptions",
+   "trap": "Fixing the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "A Jira MCP server has two tools, <code>find_issues</code> and <code>search_issues</code>. Both descriptions say \"Looks up Jira issues\". One takes an issue key. The other takes free text. Claude picks the wrong one about half the time. What is the best <b>fix</b>?",
+   "options": [
+    {
+     "t": "Add examples to the system prompt that show which tool fits which kind of request.",
+     "why": "Works, but only usually works. Examples help on common requests, yet the tools still look alike and edge cases still go wrong.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Merge both into one <code>issues</code> tool that takes a mode field to pick key or text.",
+     "why": "Works, but bigger than needed. A merged tool removes the overlap, yet it changes the server when clear names would do.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Add a routing step that classifies each request before Claude sees the tool list.",
+     "why": "Works, but overbuilt. A classifier adds a new component to fix wording that the tool definitions already control.",
+     "trap": "overbuilt"
+    },
+    {
+     "t": "Rename them <code>get_issue_by_key</code> and <code>search_issues_by_text</code>, with clear descriptions.",
+     "why": "Best. Descriptions are how Claude chooses a tool, so distinct names and clear inputs remove the overlap at its source."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "Both descriptions say \"Looks up Jira issues\".",
+   "explanation": "Tool descriptions are the main way a model chooses between tools. Overlapping descriptions cause misrouting, so rename and rewrite them to differ.",
+   "eli5": {
+    "question": "Two tools sound the same, so Claude can't tell them apart. The clue: <i>both descriptions say Looks up Jira issues</i>, so nothing tells Claude which is which.",
+    "answer": "Two doors in a hall both labelled \"Office\" will send visitors the wrong way half the time. Paint different names on them and visitors find the right one. A tool's <b>name and description</b> are its label. <b>Rule: when tools get mixed up, make the names and descriptions clearly different, with inputs and outputs.</b>",
+    "options": [
+     "Pinning notes to the hall wall helps with common visits, not all of them.",
+     "Joining both doors into one works, but it is a bigger job than relabelling.",
+     "A receptionist who sorts visitors is more than a label needs.",
+     "Correct. Give each door its own clear label."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>Claude needs more guidance</b>, so prompts or routing should fix it. But Claude chooses tools by reading their <b>descriptions</b>. If two read the same, the fault is in the labels.",
+    "diagram": "find_issues:   Looks up Jira issues\nsearch_issues: Looks up Jira issues\n  -> same label, coin flip",
+    "mapTitle": "How do you fix confused tools?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Two tools, identical descriptions",
+       "Rename and rewrite",
+       "Fixes the cause"
+      ],
+      [
+       "Common requests only",
+       "Prompt examples",
+       "Only usually works"
+      ],
+      [
+       "Overlap you want gone entirely",
+       "Merge tools",
+       "Bigger change"
+      ],
+      [
+       "Each request needs sorting",
+       "Router",
+       "More machinery"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Both descriptions say \"Looks up Jira issues\"",
+      "means": "The cause. Claude has nothing to choose with."
+     },
+     {
+      "quote": "One takes an issue key",
+      "means": "The real difference is input type, and it is missing from the description."
+     },
+     {
+      "quote": "Claude picks the wrong one about half the time",
+      "means": "A coin flip: prompt examples (<b>[[0]]</b>) help but don't remove it."
+     },
+     {
+      "quote": "What is the best fix?",
+      "means": "<b>[[3]]</b> fixes the labels; a router (<b>[[2]]</b>) adds machinery around them."
+     }
+    ],
+    "rule": "Mixed-up tools → distinct names and descriptions that state inputs and outputs.",
+    "guide": {
+     "obj": "2.1 Design effective tool interfaces with clear descriptions and boundaries",
+     "quote": "Ambiguous/overlapping descriptions cause misrouting"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-05",
+   "sid": "s4",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.4 Explore subagent for verbose discovery",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "An engineer must change how shipment labels print in a Go module they have never seen. Finding the right code takes many searches and file reads. Those results would fill the main session before any edit starts. How should the engineer run the <b>discovery</b>?",
+   "options": [
+    {
+     "t": "Use plan mode for the whole task and let it read as many files as it needs.",
+     "why": "Works, but a different problem. Plan mode keeps edits safe, yet the discovery output still lands in the main session.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Read every file in the module in the main session, then start the edits.",
+     "why": "Works, but fills the context. The engineer sees everything, but the main session now carries all of it into the edit.",
+     "trap": "fills the context"
+    },
+    {
+     "t": "Ask an Explore subagent to investigate and return only a short summary.",
+     "why": "Best. The subagent absorbs the searches and reads, and only its summary reaches the main session."
+    },
+    {
+     "t": "Run the discovery in the main session, then use <code>/compact</code> before the edits.",
+     "why": "Works, but cleans up late. The session still fills up first, and compacting afterwards can drop details the edit needs.",
+     "trap": "cleans up late"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 3,
+   "decider": "Those results would fill the main session before any edit starts.",
+   "explanation": "The Explore subagent isolates verbose discovery output and returns a summary, so the main conversation keeps room for the real work.",
+   "eli5": {
+    "question": "Looking around creates a lot of mess before the real work starts. The clue: <i>those results would fill the main session</i>, so the mess should happen somewhere else.",
+    "answer": "If you must search a messy attic, you send a helper up and ask for a short list of what they found. You don't carry every box into the living room. An <b>Explore subagent</b> is that helper. <b>Rule: long, noisy discovery → Explore subagent, and bring back only the summary.</b>",
+    "options": [
+     "Careful planning is good, but the boxes still end up in the room.",
+     "Carrying every box in fills the room.",
+     "Correct. The helper searches and brings back a short list.",
+     "Tidying afterwards works, but the room was already full."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>cleaning up later is as good as keeping it clean</b>. But a full session is already weaker, and compacting loses detail. Discovery that is noisy should be <b>kept out</b> from the start.",
+    "diagram": "main session <- summary only\n   ^\nExplore subagent\n   searches, reads, discards noise",
+    "mapTitle": "Where should noisy discovery go?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Long noisy discovery",
+       "Explore subagent",
+       "Isolates output, returns summary"
+      ],
+      [
+       "Safe design before edits",
+       "Plan mode",
+       "Keeps edits safe"
+      ],
+      [
+       "Already full session",
+       "<code>/compact</code>",
+       "Shrinks after the fact"
+      ],
+      [
+       "Read everything up front",
+       "Main session",
+       "Fills the context"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Finding the right code takes many searches and file reads",
+      "means": "Verbose discovery is the job."
+     },
+     {
+      "quote": "Those results would fill the main session before any edit starts",
+      "means": "The decider: the output, not the edits, is the worry. Plan mode (<b>[[0]]</b>) doesn't move it."
+     },
+     {
+      "quote": "How should the engineer run the discovery?",
+      "means": "<b>[[2]]</b>: run it in a subagent and take back a summary."
+     }
+    ],
+    "rule": "Verbose discovery → Explore subagent, summary back.",
+    "guide": {
+     "obj": "3.4 Determine when to use plan mode vs direct execution",
+     "quote": "Explore subagent isolates verbose discovery output, returns summaries"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-06",
+   "sid": "s4",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.3 Path-specific rules",
+   "trap": "Right content, wrong home",
+   "fam": 2,
+   "select": 1,
+   "question": "The Vue front end has long testing conventions for naming and mocking. Test files end in <code>.spec.ts</code> and sit beside components in dozens of folders. Today a copy of the conventions lives in a <code>CLAUDE.md</code> in each component folder. The copies keep drifting apart. <b>Where</b> should one copy go instead?",
+   "options": [
+    {
+     "t": "The root <code>CLAUDE.md</code>, under a heading about testing conventions.",
+     "why": "Works, but wrong home. One copy ends the drift, yet the long text loads in every session, including ones that never touch tests.",
+     "trap": "wrong home"
+    },
+    {
+     "t": "A <code>.claude/rules/</code> file whose paths match <code>**/*.spec.ts</code>.",
+     "why": "Best. One rule file loads only when Claude edits a matching test file, wherever in the tree it sits."
+    },
+    {
+     "t": "A skill that engineers invoke when they begin work on tests.",
+     "why": "Works, but only usually works. The conventions load only when someone remembers to invoke the skill.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "One <code>CLAUDE.md</code> in the <code>src</code> folder that covers every component below it.",
+     "why": "Works, but too broad. One copy ends the drift, yet it loads for all of <code>src</code>, not only for test files.",
+     "trap": "too broad"
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "runnerUp": 0,
+   "decider": "Test files end in .spec.ts and sit beside components in dozens of folders.",
+   "explanation": "A path-specific rule with a glob pattern applies to files by type regardless of folder, and loads only when matching files are edited.",
+   "eli5": {
+    "question": "The same rules are needed for one kind of file that lives everywhere. The clue: <i>test files sit beside components in dozens of folders</i>, so no single folder covers them.",
+    "answer": "A sign that says \"Wear a helmet\" belongs on the gate of every building site, but only for the people doing site work. You don't want it read out in the office. A <b>path-specific rule</b> is a sign that appears only when you handle files of that kind. <b>Rule: a convention for one file type spread across folders → .claude/rules/ with a glob pattern.</b>",
+    "options": [
+     "Everyone hears the rule, even when they are not near tests.",
+     "Correct. The rule appears only when test files are in hand.",
+     "It works when someone remembers to ask for it.",
+     "It covers everything in the folder, not just the tests."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>putting the text in one shared place</b> solves it. It ends the drift, but the real question is <b>when the text loads</b>. A path rule loads for matching files only.",
+    "diagram": ".claude/rules/spec-tests.md\n  paths: [\"**/*.spec.ts\"]\n  -> loads only when editing a spec file",
+    "mapTitle": "Where should a convention live?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "One file type, many folders",
+       "Path rule with glob",
+       "Loads for matching files only"
+      ],
+      [
+       "Rules for every session",
+       "Root <code>CLAUDE.md</code>",
+       "Always loaded"
+      ],
+      [
+       "Task someone starts on purpose",
+       "Skill",
+       "Loads on invoke"
+      ],
+      [
+       "One folder tree only",
+       "Folder <code>CLAUDE.md</code>",
+       "Bound to the directory"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Test files end in .spec.ts and sit beside components in dozens of folders",
+      "means": "A pattern by file type, spread across directories: glob territory."
+     },
+     {
+      "quote": "The copies keep drifting apart",
+      "means": "One copy is needed, which rules out per-folder files."
+     },
+     {
+      "quote": "The conventions",
+      "means": "Long text, so loading only when needed matters (<b>[[0]]</b> and <b>[[3]]</b> load too widely)."
+     }
+    ],
+    "rule": "One file type spread across folders → path-specific rule with a glob.",
+    "guide": {
+     "obj": "3.3 Apply path-specific rules for conditional convention loading",
+     "quote": "Glob-pattern rules beat directory CLAUDE.md for conventions spanning directories"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-07",
+   "sid": "s4",
+   "domain": "D3 · Claude Code Configuration",
+   "obj": "3.2 /compact during long exploration",
+   "trap": "Fixing the symptom",
+   "fam": 3,
+   "select": 1,
+   "question": "An engineer has spent a long session tracing how customs forms move through a Go service. The session is full of search output. Claude has begun to talk about typical patterns instead of the specific files found earlier. The engineer has more questions on the same flow. What should the engineer <b>do</b>?",
+   "options": [
+    {
+     "t": "Start a fresh session and paste in a structured summary of the findings so far.",
+     "why": "Works, but restarts more than needed. A new session clears the clutter, yet the engineer must rebuild the context by hand.",
+     "trap": "restarts more than needed"
+    },
+    {
+     "t": "Ask Claude to reread every file on the flow so the details are fresh.",
+     "why": "Works, but adds to the pile. Rereading restores some detail, yet it puts even more output into a session that is already full.",
+     "trap": "adds to the pile"
+    },
+    {
+     "t": "Run <code>/compact</code> to shrink the old output and keep working in this session.",
+     "why": "Best. Compacting cuts the verbose output down and keeps the thread of the investigation, so the next questions start from a lighter session."
+    },
+    {
+     "t": "Send all the remaining questions to an Explore subagent from now on.",
+     "why": "Works, but leaves the old output. New searches stay out of the session, yet the clutter already there remains.",
+     "trap": "leaves the old output"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 0,
+   "decider": "The session is full of search output.",
+   "explanation": "Use /compact to reduce context usage when an extended exploration session fills with verbose discovery output and the work continues.",
+   "eli5": {
+    "question": "A long session is cluttered and the helper has started to blur details. The clue: <i>the session is full of search output</i>, and the work is still going.",
+    "answer": "A desk piled with notes gets hard to work at. You don't throw the desk away or add more paper. You <b>tidy the pile into a few key notes</b> and carry on. <b>/compact</b> is that tidy-up. <b>Rule: a long exploration session full of old output, still in progress → /compact.</b>",
+    "options": [
+     "Moving to a new desk works, but you must carry every note across by hand.",
+     "More paper on a full desk makes the pile worse.",
+     "Correct. Tidy the pile and carry on at the same desk.",
+     "A helper for new work leaves the old pile where it is."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>the model has become unreliable</b>, so a restart or a reread is needed. The real cause is <b>a full session</b>. Compacting cuts the clutter and keeps the thread.",
+    "diagram": "before: 80 pages of search output\n/compact\nafter:  short notes of key findings",
+    "mapTitle": "What do you do with a full session?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Full of old discovery output, work continues",
+       "<code>/compact</code>",
+       "Shrinks the clutter"
+      ],
+      [
+       "Prior results are out of date",
+       "New session with summary",
+       "Stale results mislead"
+      ],
+      [
+       "New noisy discovery ahead",
+       "Explore subagent",
+       "Keeps it out"
+      ],
+      [
+       "Blurred details",
+       "Reread everything",
+       "Adds more output"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "The session is full of search output",
+      "means": "The cause is the clutter."
+     },
+     {
+      "quote": "Claude has begun to talk about typical patterns instead of the specific files found earlier",
+      "means": "The symptom of a full session. Rereading (<b>[[1]]</b>) makes it worse."
+     },
+     {
+      "quote": "The engineer has more questions on the same flow",
+      "means": "The thread is still useful, so keep it: <b>[[2]]</b> rather than a restart (<b>[[0]]</b>)."
+     }
+    ],
+    "rule": "Long exploration, context full of output, work continues → /compact.",
+    "guide": {
+     "obj": "5.4 Manage context in large codebase exploration",
+     "quote": "Structured state persistence (manifests) for crash recovery; /compact to reduce context usage"
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-08",
+   "sid": "s4",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.7 fork_session for divergent approaches",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "An engineer's Claude Code session has analysed the order-routing code in depth. Two designs are now possible: a message queue or a scheduled batch job. The engineer wants each design worked out in full, with neither design's notes affecting the other. How should the engineer <b>proceed</b>?",
+   "options": [
+    {
+     "t": "Ask Claude to draft both designs in one reply and compare them side by side.",
+     "why": "Works, but the designs mix. Both sit in one thread, so each design shapes the other as the reply is written.",
+     "trap": "designs mix"
+    },
+    {
+     "t": "Start two new sessions and paste the same analysis summary into each one.",
+     "why": "Works, but rebuilds the baseline. The summary loses detail from the original analysis, and the engineer repeats the setup.",
+     "trap": "rebuilds the baseline"
+    },
+    {
+     "t": "Fork the session from the analysis, and develop one design in each branch.",
+     "why": "Best. Each branch starts from the same analysis and then grows on its own, so neither design leaks into the other."
+    },
+    {
+     "t": "Resume the named session and develop the designs one after the other.",
+     "why": "Works, but one thread. The second design is written with the first design's notes already in the session.",
+     "trap": "one thread"
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "runnerUp": 1,
+   "decider": "The engineer wants each design worked out in full, with neither design's notes affecting the other.",
+   "explanation": "fork_session creates independent branches from a shared analysis baseline, so divergent approaches can be explored in parallel without mixing.",
+   "eli5": {
+    "question": "One piece of shared work must split into two separate paths. The clue: <i>neither design's notes affecting the other</i>, so the paths must not share a thread after the split.",
+    "answer": "Imagine a path in the woods that splits in two. Both walkers start from the same spot, then each follows their own way. <b>fork_session</b> is that split: the same starting point, two separate branches. <b>Rule: compare divergent approaches from one shared analysis → fork_session.</b>",
+    "options": [
+     "Both walkers on one path means each sees the other's footprints.",
+     "Walking back to the start and redrawing the map loses detail.",
+     "Correct. Same starting point, then two separate paths.",
+     "Walking one path after the other means the second walker saw the first."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>two fresh sessions</b> are the cleanest split. They are separate, but they lose the <b>shared baseline</b>. A fork keeps the baseline and separates the branches.",
+    "diagram": "analysis (shared)\n   |-- fork A: message queue\n   |-- fork B: batch job",
+    "mapTitle": "How do you explore two approaches?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Two designs from one analysis",
+       "<code>fork_session</code>",
+       "Shared baseline, separate branches"
+      ],
+      [
+       "Continue one earlier thread",
+       "Resume by name",
+       "One thread"
+      ],
+      [
+       "Prior results out of date",
+       "New session with summary",
+       "Fresh start"
+      ],
+      [
+       "Compare in one reply",
+       "Single thread",
+       "Designs mix"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Two designs are now possible: a message queue or a scheduled batch job",
+      "means": "Two divergent approaches: the case for branching."
+     },
+     {
+      "quote": "session has analysed the order-routing code in depth",
+      "means": "A valuable baseline to keep, not rebuild (<b>[[1]]</b>)."
+     },
+     {
+      "quote": "neither design's notes affecting the other",
+      "means": "The decider. One thread (<b>[[0]]</b>, <b>[[3]]</b>) lets one design bleed into the other."
+     }
+    ],
+    "rule": "Compare divergent approaches from a shared baseline → fork_session.",
+    "guide": {
+     "obj": "1.7 Manage session state, resumption, and forking",
+     "quote": "fork_session creates independent branches from a shared baseline."
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-09",
+   "sid": "s4",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.7 Resume vs start fresh with a summary",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 1,
+   "question": "Yesterday an engineer's session mapped the carrier-rate module. Overnight, teammates rewrote most of that module and renamed several functions. The saved session's tool results still show the code as it was yesterday. The engineer wants to continue the work today. How should the engineer <b>continue</b>?",
+   "options": [
+    {
+     "t": "Resume the saved session as it is, and let Claude notice what changed as it works.",
+     "why": "Works, but only usually works. Old results stay in the session, so Claude may answer from code that no longer exists.",
+     "trap": "only usually works"
+    },
+    {
+     "t": "Resume the saved session and tell Claude the names of the files that changed.",
+     "why": "Works, but the old results stay. It suits a few changed files, yet here most of the module is new and the old results mislead.",
+     "trap": "old results stay"
+    },
+    {
+     "t": "Fork the saved session so the old branch stays safe, and continue in the new branch.",
+     "why": "Works, but a different problem. A fork protects the old thread, yet the new branch still carries yesterday's results.",
+     "trap": "different problem"
+    },
+    {
+     "t": "Start a new session and give it a structured summary of yesterday's findings.",
+     "why": "Best. The summary keeps what was learned, and fresh reads of the rewritten code replace the stale results."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "runnerUp": 1,
+   "decider": "The saved session's tool results still show the code as it was yesterday.",
+   "explanation": "When prior tool results are stale, a new session with a structured summary is more reliable than resuming. Resuming with file-change notes suits small changes.",
+   "eli5": {
+    "question": "Yesterday's notes are partly wrong now. The clue: <i>the saved session's tool results still show the code as it was yesterday</i>, and most of the module was rewritten.",
+    "answer": "If a map was drawn before a town was rebuilt, you don't keep following it and hope. You write down what you learned, then look at the new town. Starting a <b>new session with a summary</b> keeps the lessons and drops the old pictures. <b>Rule: stale results → fresh session with a structured summary. Mostly valid context → resume.</b>",
+    "options": [
+     "The old map stays, and you may follow a road that is gone.",
+     "A note about a few changed streets suits a small change, not a rebuilt town.",
+     "A second copy of the old map is still an old map.",
+     "Correct. Keep the lessons, draw a new map."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>resuming keeps everything useful</b>. It also keeps everything <b>out of date</b>. When most of the code changed, the old tool results do more harm than good.",
+    "diagram": "old session: results of old code\nnew session: summary + fresh reads",
+    "mapTitle": "Resume or start fresh?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Most prior context still true",
+       "Resume, and note the changes",
+       "Cheap and accurate"
+      ],
+      [
+       "Prior results mostly stale",
+       "New session with summary",
+       "Drops stale results"
+      ],
+      [
+       "Want two approaches",
+       "<code>fork_session</code>",
+       "Separate branches"
+      ],
+      [
+       "Hope Claude notices",
+       "Resume as is",
+       "Only usually works"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Overnight, teammates rewrote most of that module",
+      "means": "Large changes: the stale case, not a small update (<b>[[1]]</b>)."
+     },
+     {
+      "quote": "The saved session's tool results still show the code as it was yesterday",
+      "means": "The decider. Resuming (<b>[[0]]</b>) or forking (<b>[[2]]</b>) keeps them."
+     },
+     {
+      "quote": "How should the engineer continue?",
+      "means": "<b>[[3]]</b>: summary in, fresh reads out."
+     }
+    ],
+    "rule": "Stale tool results → new session with a structured summary.",
+    "guide": {
+     "obj": "1.7 Manage session state, resumption, and forking",
+     "quote": "Starting a new session with a structured summary is more reliable than resuming with stale tool results."
+    }
+   }
+  },
+  {
+   "id": "m8p-s4-10",
+   "sid": "s4",
+   "domain": "D1 · Agentic Architecture",
+   "obj": "1.6 Dynamic decomposition for open-ended tasks",
+   "trap": "Right idea, wrong layer",
+   "fam": 1,
+   "select": 2,
+   "question": "The team asks Claude to add tests to a large legacy Go service that has almost none. Nobody knows which packages matter most or how they depend on each other. The engineer wants a plan style that suits an open-ended task. Which <b>two</b> steps fit?",
+   "options": [
+    {
+     "t": "Map the service structure first, then rank packages by how much depends on them.",
+     "why": "Best. Mapping first shows where tests matter most, so the work starts with the highest-impact packages."
+    },
+    {
+     "t": "Write a fixed list of steps, one per package in alphabetical order, before starting.",
+     "why": "Works, but a fixed plan. It suits predictable work, and here it cannot react to what the code turns out to contain.",
+     "trap": "fixed plan"
+    },
+    {
+     "t": "Revise the plan as the work reveals new dependencies between packages.",
+     "why": "Best. An adaptive plan adds and reorders subtasks as discoveries come in, which an open-ended task needs."
+    },
+    {
+     "t": "Split the work into per-package passes, then add one final pass across packages.",
+     "why": "Works, but fits a different task. That chain suits a predictable review of known files, not an unmapped codebase.",
+     "trap": "different task"
+    }
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "runnerUp": 3,
+   "decider": "Nobody knows which packages matter most or how they depend on each other.",
+   "explanation": "Open-ended tasks call for dynamic decomposition: map the structure, rank the high-impact areas, then adapt the plan as dependencies appear.",
+   "eli5": {
+    "question": "The work is large and nobody knows its shape. The clue: <i>nobody knows which packages matter most</i>, so the plan can't be written in full before looking.",
+    "answer": "Exploring a new city, you don't write the full route first. You find a map, mark the busiest places, and change the route as you find roads closed. A <b>dynamic plan</b> works like this: <b>map first, rank, then adapt</b>. <b>Rule: unknown shape → map, rank, adapt. Known shape → a fixed chain of steps.</b>",
+    "options": [
+     "Correct. Look at the map and pick the busiest places first.",
+     "A fixed route set before seeing the city can't react to closed roads.",
+     "Correct. Change the route as you discover the roads.",
+     "Visiting every district in a set order suits a city you already know."
+    ]
+   },
+   "deep": {
+    "premise": "It is tempting to think <b>a clear step-by-step plan</b> is always the safest. It is for known work. For unknown work, a fixed plan is <b>wrong from the first closed road</b>.",
+    "diagram": "map structure -> rank by impact\n   -> plan -> work -> new finding\n   -> revise plan (loop)",
+    "mapTitle": "Fixed chain or adaptive plan?",
+    "map": {
+     "head": [
+      "Situation",
+      "Best move",
+      "Why"
+     ],
+     "rows": [
+      [
+       "Known files, predictable review",
+       "Prompt chain",
+       "Steps known in advance"
+      ],
+      [
+       "Open-ended task, unknown shape",
+       "Map, rank, adapt",
+       "Plan grows with findings"
+      ],
+      [
+       "Fixed list written up front",
+       "Alphabetical steps",
+       "Cannot react"
+      ],
+      [
+       "Per-file passes plus cross-file pass",
+       "Review chain",
+       "Fits known files"
+      ]
+     ]
+    },
+    "evidence": [
+     {
+      "quote": "Nobody knows which packages matter most or how they depend on each other",
+      "means": "The decider: the shape is unknown, so map first (<b>[[0]]</b>) and adapt (<b>[[2]]</b>)."
+     },
+     {
+      "quote": "a large legacy Go service that has almost none",
+      "means": "Large and open-ended, so a fixed list (<b>[[1]]</b>) will break."
+     },
+     {
+      "quote": "a plan style that suits an open-ended task",
+      "means": "Open-ended means adaptive, not a chain (<b>[[3]]</b>)."
+     }
+    ],
+    "rule": "Open-ended task → map, rank by impact, adapt the plan as dependencies appear.",
+    "guide": {
+     "obj": "1.6 Design task decomposition strategies for complex workflows",
+     "quote": "Adaptive investigation plans generate subtasks from what's discovered."
+    }
+   }
+  }
+ ]
+}
