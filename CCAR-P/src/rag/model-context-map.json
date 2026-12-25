@@ -1,127 +1,312 @@
 {
-  "title": "Mind map: model, context window and context strategy",
-  "lede": "Once you have a pattern and a reference architecture, three decisions are left, and each one changes what the same design costs at scale: which model tier, how much of the context window to use, and how context reaches the model. A fourth habit ties them together: no change ships without a test that was agreed first.",
-  "premise": [
-    "Think of every call to Claude as handing a person a folder, then asking one question. The <b>context window</b> is the folder: the model can use only what is in it, and the folder has a hard size limit. It is empty again on the next call unless your application hands the contents over once more.",
-    "That one picture explains most of the lesson. What goes in the folder, how big it can get, and which person (model tier) you hand it to are all <b>design choices you make</b>, and each choice has a cost every time the call happens."
-  ],
-  "root": "Model · Window · Strategy · Gate",
-  "branches": [
+ "title": "Mind map: model, context window and context strategy",
+ "lede": "Once you have a pattern and a reference architecture, three decisions are left, and each one changes what the same design costs at scale: which model tier, how much of the context window to use, and how context reaches the model. A fourth habit ties them together: no change ships without a test that was agreed first.",
+ "premise": [
+  "Think of every call to Claude as handing a person a folder, then asking one question. The <b>context window</b> is the folder: the model can use only what is in it, and the folder has a hard size limit. It is empty again on the next call unless your application hands the contents over once more.",
+  "That one picture explains most of the lesson. What goes in the folder, how big it can get, and which person (model tier) you hand it to are all <b>design choices you make</b>, and each choice has a cost every time the call happens.",
+  "Comparing two models run on the same work? See <a href=\"../Compare-Two-Models/\"><b>every measure used to compare two runs, and what words like delta, regression signature and variance mean</b></a>."
+ ],
+ "root": "Model · Window · Strategy · Gate",
+ "branches": [
+  {
+   "name": "1. Which model tier",
+   "color": "peri",
+   "nodes": [
     {
-      "name": "1. Which model tier",
-      "color": "peri",
-      "nodes": [
-        {"head": "Where to start", "clue": "no test results yet", "pick": "The middle tier", "why": "It balances quality, speed and price for most production work. You do not need a test to justify the default."},
-        {"head": "Moving up to the strongest tier", "clue": "“quality bar not met”", "pick": "Only when a test shows the gap", "why": "A measured shortfall on your own task is the reason to pay more. “It is the best model” is not."},
-        {"head": "Moving down to the smallest tier", "clue": "“budget used up”", "pick": "Only when a test shows it is good enough", "why": "Cheaper is allowed, but only after the test confirms quality holds for this task."},
-        {"head": "Extended thinking", "clue": "“can it hurt to turn on?”", "pick": "Off until a measured gap", "why": "It is billed like output and adds delay on every call. Turn it on for a step only when tests show it closes an accuracy gap."}
-      ]
+     "head": "Where to start",
+     "clue": "no test results yet",
+     "pick": "The middle tier",
+     "why": "It balances quality, speed and price for most production work. You do not need a test to justify the default."
     },
     {
-      "name": "2. How much window to use",
-      "color": "mint",
-      "nodes": [
-        {"head": "The limit is a ceiling", "clue": "“fits in the window”", "pick": "Not a target", "why": "Designing up to the limit means you hit it in production. Leave room for growth."},
-        {"head": "What counts", "clue": "", "pick": "Everything in the call", "why": "System prompt, history, retrieved text, tool results and the model's own replies all use up the same budget, and all are billed."},
-        {"head": "How to size it", "clue": "“estimate the tokens”", "pick": "Measure, then plan for the peak", "why": "Read the token counts the API reports. Budget for the largest realistic conversation plus retrieved text plus the system prompt plus scratch space plus a margin."},
-        {"head": "Two different edge failures", "clue": "", "pick": "Rejected vs cut off", "why": "A request that is too big is refused before any answer. A request that fits but whose answer hits the ceiling stops early with a truncated reply."}
-      ]
+     "head": "Moving up to the strongest tier",
+     "clue": "“quality bar not met”",
+     "pick": "Only when a test shows the gap",
+     "why": "A measured shortfall on your own task is the reason to pay more. “It is the best model” is not."
     },
     {
-      "name": "3. How context arrives",
-      "color": "butter",
-      "nodes": [
-        {"head": "Monolithic", "clue": "“everything in one prompt”", "pick": "Small, bounded, repeated", "why": "Good for fixed-size jobs and a stable start that can be cached. It breaks when a conversation keeps adding to it."},
-        {"head": "Progressive", "clue": "“only what the next step needs”", "pick": "The usual default", "why": "Good for multi-turn work and step-by-step flows. It struggles when something dropped early turns out to matter."},
-        {"head": "Retrieval", "clue": "“too big” or “changes often”", "pick": "Fetch a slice on demand", "why": "Good for large, changing sources and for citations. It is weak at pulling one answer together from many documents."},
-        {"head": "Compaction", "clue": "“long session, nearing the limit”", "pick": "Summarize what has built up", "why": "Frees space in long sessions. The risk is a summary that loses exact names, numbers or decisions, and it cannot be undone."}
-      ]
+     "head": "Moving down to the smallest tier",
+     "clue": "“budget used up”",
+     "pick": "Only when a test shows it is good enough",
+     "why": "Cheaper is allowed, but only after the test confirms quality holds for this task."
     },
     {
-      "name": "4. Who holds what",
-      "color": "peri",
-      "nodes": [
-        {"head": "Context window", "clue": "", "pick": "This call only", "why": "What the model can see right now. Empty again next call unless your application sends it again."},
-        {"head": "Retrieval", "clue": "", "pick": "Added to the window", "why": "Outside knowledge fetched at question time. It adds to the window and does not replace it."},
-        {"head": "Application state", "clue": "balances, orders, records", "pick": "Needs a tool call", "why": "Owned by your systems. The model cannot see it unless a tool fetches it."},
-        {"head": "Memory and summaries", "clue": "“remembers me”", "pick": "Your application stores it", "why": "The model has no memory between calls. Anything that persists was saved by your app and sent back in."}
-      ]
-    },
-    {
-      "name": "5. The gate before any change",
-      "color": "mint",
-      "nodes": [
-        {"head": "A swap is a release", "clue": "“just change the config”", "pick": "Treat it like a deployment", "why": "A model change alters how the whole product behaves, so it needs the same checks as any release."},
-        {"head": "Three things you need", "clue": "", "pick": "Test set · grader · pass mark", "why": "Real examples with known-good answers, a way to score them, and the minimum result you will accept."},
-        {"head": "When to set the pass mark", "clue": "“after we see the results”", "pick": "Before you run the test", "why": "Set afterwards, it is just the result written down as a goal. Set beforehand, there is nothing to argue about."},
-        {"head": "Read results by segment", "clue": "“the average looks fine”", "pick": "Per type of work", "why": "An average can hide one type that failed. Failing types can stay on the stronger model while the rest move to the cheaper one."}
-      ]
+     "head": "Extended thinking",
+     "clue": "“can it hurt to turn on?”",
+     "pick": "Off until a measured gap",
+     "why": "It is billed like output and adds delay on every call. Turn it on for a step only when tests show it closes an accuracy gap."
     }
-  ],
-  "examples": [
-    {
-      "title": "Example 1: how a small chat grows",
-      "intro": "A support assistant answers questions about a telecom plan. Every call carries the system prompt, the retrieved help articles, and the whole conversation so far. Figures are illustrative.",
-      "doc": "<b>System prompt:</b> 2,000 tokens · <b>Retrieved articles per turn:</b> 6,000 tokens · <b>Each turn adds:</b> about 1,500 tokens of conversation",
-      "blocks": [
-        {"label": "Turn 1", "text": "2,000 + 6,000 + 1,500 = <b>9,500 tokens</b> in the call", "note": "Looks tiny. This is what the demo shows."},
-        {"label": "Turn 30", "text": "2,000 + 6,000 + (30 × 1,500 = 45,000) = <b>53,000 tokens</b> in the call", "note": "The same question now costs more than five times as much, and nothing in the answer tells you."},
-        {"label": "Turn 60 (a long, messy conversation)", "text": "2,000 + 6,000 + 90,000 = <b>98,000 tokens</b>", "note": "If the limit is 100,000, the next turn is rejected. The design looked fine on average, and failed at the peak."}
-      ],
-      "lesson": "Size for the busiest realistic conversation, not the typical one, and measure the real token counts. Fixes: send only what the next step needs, or summarize the older turns."
-    },
-    {
-      "title": "Example 2: layering the strategies in a long job",
-      "intro": "An agent is migrating a company's reports from an old reporting tool to a new one. It runs for hours across hundreds of steps. No single strategy carries it, so it layers them.",
-      "doc": "<b>Task:</b> move 300 reports, keep every calculation identical, record any difference.",
-      "blocks": [
-        {"label": "Start: monolithic and cached", "text": "Load the task description, the style rules and the three report definitions the user named. Small and stable.", "note": "A fixed start that can be reused cheaply on every call."},
-        {"label": "Working: progressive", "text": "Keep the last few steps: the report being converted, the test just run, its result.", "note": "Each step needs mostly the recent state."},
-        {"label": "Discovery: retrieval on demand", "text": "Report 114 uses a shared calculation nobody loaded. The agent searches the old system's library and pulls in just that definition.", "note": "Too big to preload, so fetch the slice that is needed."},
-        {"label": "Filling up: compaction, with care", "text": "Summarize the first hundred reports: “converted, tested, no differences, except 17 and 52 (rounding rule differs).” Keep the exact report numbers and the rounding rule in the summary.", "note": "A careless summary (“all fine so far”) would lose 17 and 52, the details that matter later."}
-      ],
-      "lesson": "Ask four questions, one per layer: what does it need at the start, from the latest steps, on demand, and what can be shrunk without losing a decision-relevant detail?"
-    },
-    {
-      "title": "Example 3: four questions, four different holders",
-      "intro": "A bank's assistant gets four questions in one day. Each one is held by a different thing, so each needs a different mechanism.",
-      "doc": "<b>Q1:</b> “What is my balance right now?” · <b>Q2:</b> “Pick up where we left off last week.” · <b>Q3:</b> “What does the overdraft policy say?” · <b>Q4:</b> “What did I ask you a minute ago?”",
-      "blocks": [
-        {"label": "Q1: the balance", "text": "<b>Application state.</b> Call the account system through a tool.", "note": "The value lives in the bank's system and changes. The model cannot know it."},
-        {"label": "Q2: last week", "text": "<b>Memory the application kept.</b> The app stored a summary and sends it back in.", "note": "The model remembers nothing between calls. If your app saved nothing, there is nothing to recall."},
-        {"label": "Q3: the policy", "text": "<b>Retrieval.</b> Fetch the policy section and place it in the window.", "note": "Stable reference text, which is what retrieval is for."},
-        {"label": "Q4: a minute ago", "text": "<b>The context window.</b> It is visible only because the app sent the conversation again with this call.", "note": "On a very long chat it could fall out of the window or be summarized away."}
-      ],
-      "lesson": "“The model remembers” is almost never true. Ask where the information lives, then pick the mechanism that brings it into this call."
-    },
-    {
-      "title": "Example 4: a model change with the pass mark fixed first",
-      "intro": "A translation service wants to move from the middle tier to the smallest tier to save money. Figures are illustrative.",
-      "doc": "<b>Test set:</b> 250 real documents across five document types, with human-checked translations. <b>Pass mark, written down before the run:</b> every type must score at least 0.85.",
-      "blocks": [
-        {"label": "Results", "text": "Contracts 0.91 · Manuals 0.90 · Marketing 0.88 · Medical leaflets 0.74 · Legal notices 0.72<br>Overall average: 0.83", "note": "Two types are below the line. The average alone would only say “a bit worse”."},
-        {"label": "The decision", "text": "Reject the full swap. Do not lower the bar to 0.70 because the team likes the saving.", "note": "The bar was set before the data, so there is nothing to negotiate."},
-        {"label": "The salvage", "text": "Send contracts, manuals and marketing to the smaller tier. Keep medical leaflets and legal notices on the middle tier, using the document type to route.", "note": "Most of the saving, without the failures. A single average would have hidden this option."}
-      ],
-      "lesson": "Fix the pass mark first, read results per type, and be willing to migrate only part of the work."
-    }
-  ],
-  "flip": {
-    "head": ["If one fact changed…", "Then pick", "Because"],
-    "rows": [
-      ["The test shows the middle tier misses the quality bar on one hard step", "Strongest tier for that step only", "Pay for quality only where the test shows it earns its place"],
-      ["The job is a fixed-size task with the same long instructions every time", "Monolithic with a cached start", "Nothing accumulates, and the repeated start is cheap to reuse"],
-      ["A conversation or agent loop keeps adding to the context", "Progressive, plus compaction when long", "The cost and size of each call would otherwise keep rising"],
-      ["The source is large or changes faster than you redeploy", "Retrieval", "It fetches only the slice needed and stays current"],
-      ["Summaries keep dropping exact IDs and numbers", "Keep those in a separate structured list outside the summary", "Compaction is one-way, so protect the details that decisions depend on"],
-      ["No test set exists yet", "Stay on the middle tier and build the test set first", "Without a test there is no defensible reason to move, up or down"]
-    ]
+   ]
   },
-  "template": [
-    "Name which of the four decisions is being asked: tier, window size, how context arrives, or the gate.",
-    "Quote the clue from the question, such as “nearing the limit”, “changes often” or “after we see the results”.",
-    "Give the choice and the one-sentence reason, and name the cost or risk you accept.",
-    "If a change is involved, end with the test, the grader and the pass mark set in advance."
+  {
+   "name": "2. How much window to use",
+   "color": "mint",
+   "nodes": [
+    {
+     "head": "The limit is a ceiling",
+     "clue": "“fits in the window”",
+     "pick": "Not a target",
+     "why": "Designing up to the limit means you hit it in production. Leave room for growth."
+    },
+    {
+     "head": "What counts",
+     "clue": "",
+     "pick": "Everything in the call",
+     "why": "System prompt, history, retrieved text, tool results and the model's own replies all use up the same budget, and all are billed."
+    },
+    {
+     "head": "How to size it",
+     "clue": "“estimate the tokens”",
+     "pick": "Measure, then plan for the peak",
+     "why": "Read the token counts the API reports. Budget for the largest realistic conversation plus retrieved text plus the system prompt plus scratch space plus a margin."
+    },
+    {
+     "head": "Two different edge failures",
+     "clue": "",
+     "pick": "Rejected vs cut off",
+     "why": "A request that is too big is refused before any answer. A request that fits but whose answer hits the ceiling stops early with a truncated reply."
+    }
+   ]
+  },
+  {
+   "name": "3. How context arrives",
+   "color": "butter",
+   "nodes": [
+    {
+     "head": "Monolithic",
+     "clue": "“everything in one prompt”",
+     "pick": "Small, bounded, repeated",
+     "why": "Good for fixed-size jobs and a stable start that can be cached. It breaks when a conversation keeps adding to it."
+    },
+    {
+     "head": "Progressive",
+     "clue": "“only what the next step needs”",
+     "pick": "The usual default",
+     "why": "Good for multi-turn work and step-by-step flows. It struggles when something dropped early turns out to matter."
+    },
+    {
+     "head": "Retrieval",
+     "clue": "“too big” or “changes often”",
+     "pick": "Fetch a slice on demand",
+     "why": "Good for large, changing sources and for citations. It is weak at pulling one answer together from many documents."
+    },
+    {
+     "head": "Compaction",
+     "clue": "“long session, nearing the limit”",
+     "pick": "Summarize what has built up",
+     "why": "Frees space in long sessions. The risk is a summary that loses exact names, numbers or decisions, and it cannot be undone."
+    }
+   ]
+  },
+  {
+   "name": "4. Who holds what",
+   "color": "peri",
+   "nodes": [
+    {
+     "head": "Context window",
+     "clue": "",
+     "pick": "This call only",
+     "why": "What the model can see right now. Empty again next call unless your application sends it again."
+    },
+    {
+     "head": "Retrieval",
+     "clue": "",
+     "pick": "Added to the window",
+     "why": "Outside knowledge fetched at question time. It adds to the window and does not replace it."
+    },
+    {
+     "head": "Application state",
+     "clue": "balances, orders, records",
+     "pick": "Needs a tool call",
+     "why": "Owned by your systems. The model cannot see it unless a tool fetches it."
+    },
+    {
+     "head": "Memory and summaries",
+     "clue": "“remembers me”",
+     "pick": "Your application stores it",
+     "why": "The model has no memory between calls. Anything that persists was saved by your app and sent back in."
+    }
+   ]
+  },
+  {
+   "name": "5. The gate before any change",
+   "color": "mint",
+   "nodes": [
+    {
+     "head": "A swap is a release",
+     "clue": "“just change the config”",
+     "pick": "Treat it like a deployment",
+     "why": "A model change alters how the whole product behaves, so it needs the same checks as any release."
+    },
+    {
+     "head": "Three things you need",
+     "clue": "",
+     "pick": "Test set · grader · pass mark",
+     "why": "Real examples with known-good answers, a way to score them, and the minimum result you will accept."
+    },
+    {
+     "head": "When to set the pass mark",
+     "clue": "“after we see the results”",
+     "pick": "Before you run the test",
+     "why": "Set afterwards, it is just the result written down as a goal. Set beforehand, there is nothing to argue about."
+    },
+    {
+     "head": "Read results by segment",
+     "clue": "“the average looks fine”",
+     "pick": "Per type of work",
+     "why": "An average can hide one type that failed. Failing types can stay on the stronger model while the rest move to the cheaper one."
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "title": "Example 1: how a small chat grows",
+   "intro": "A support assistant answers questions about a telecom plan. Every call carries the system prompt, the retrieved help articles, and the whole conversation so far. Figures are illustrative.",
+   "doc": "<b>System prompt:</b> 2,000 tokens · <b>Retrieved articles per turn:</b> 6,000 tokens · <b>Each turn adds:</b> about 1,500 tokens of conversation",
+   "blocks": [
+    {
+     "label": "Turn 1",
+     "text": "2,000 + 6,000 + 1,500 = <b>9,500 tokens</b> in the call",
+     "note": "Looks tiny. This is what the demo shows."
+    },
+    {
+     "label": "Turn 30",
+     "text": "2,000 + 6,000 + (30 × 1,500 = 45,000) = <b>53,000 tokens</b> in the call",
+     "note": "The same question now costs more than five times as much, and nothing in the answer tells you."
+    },
+    {
+     "label": "Turn 60 (a long, messy conversation)",
+     "text": "2,000 + 6,000 + 90,000 = <b>98,000 tokens</b>",
+     "note": "If the limit is 100,000, the next turn is rejected. The design looked fine on average, and failed at the peak."
+    }
+   ],
+   "lesson": "Size for the busiest realistic conversation, not the typical one, and measure the real token counts. Fixes: send only what the next step needs, or summarize the older turns."
+  },
+  {
+   "title": "Example 2: layering the strategies in a long job",
+   "intro": "An agent is migrating a company's reports from an old reporting tool to a new one. It runs for hours across hundreds of steps. No single strategy carries it, so it layers them.",
+   "doc": "<b>Task:</b> move 300 reports, keep every calculation identical, record any difference.",
+   "blocks": [
+    {
+     "label": "Start: monolithic and cached",
+     "text": "Load the task description, the style rules and the three report definitions the user named. Small and stable.",
+     "note": "A fixed start that can be reused cheaply on every call."
+    },
+    {
+     "label": "Working: progressive",
+     "text": "Keep the last few steps: the report being converted, the test just run, its result.",
+     "note": "Each step needs mostly the recent state."
+    },
+    {
+     "label": "Discovery: retrieval on demand",
+     "text": "Report 114 uses a shared calculation nobody loaded. The agent searches the old system's library and pulls in just that definition.",
+     "note": "Too big to preload, so fetch the slice that is needed."
+    },
+    {
+     "label": "Filling up: compaction, with care",
+     "text": "Summarize the first hundred reports: “converted, tested, no differences, except 17 and 52 (rounding rule differs).” Keep the exact report numbers and the rounding rule in the summary.",
+     "note": "A careless summary (“all fine so far”) would lose 17 and 52, the details that matter later."
+    }
+   ],
+   "lesson": "Ask four questions, one per layer: what does it need at the start, from the latest steps, on demand, and what can be shrunk without losing a decision-relevant detail?"
+  },
+  {
+   "title": "Example 3: four questions, four different holders",
+   "intro": "A bank's assistant gets four questions in one day. Each one is held by a different thing, so each needs a different mechanism.",
+   "doc": "<b>Q1:</b> “What is my balance right now?” · <b>Q2:</b> “Pick up where we left off last week.” · <b>Q3:</b> “What does the overdraft policy say?” · <b>Q4:</b> “What did I ask you a minute ago?”",
+   "blocks": [
+    {
+     "label": "Q1: the balance",
+     "text": "<b>Application state.</b> Call the account system through a tool.",
+     "note": "The value lives in the bank's system and changes. The model cannot know it."
+    },
+    {
+     "label": "Q2: last week",
+     "text": "<b>Memory the application kept.</b> The app stored a summary and sends it back in.",
+     "note": "The model remembers nothing between calls. If your app saved nothing, there is nothing to recall."
+    },
+    {
+     "label": "Q3: the policy",
+     "text": "<b>Retrieval.</b> Fetch the policy section and place it in the window.",
+     "note": "Stable reference text, which is what retrieval is for."
+    },
+    {
+     "label": "Q4: a minute ago",
+     "text": "<b>The context window.</b> It is visible only because the app sent the conversation again with this call.",
+     "note": "On a very long chat it could fall out of the window or be summarized away."
+    }
+   ],
+   "lesson": "“The model remembers” is almost never true. Ask where the information lives, then pick the mechanism that brings it into this call."
+  },
+  {
+   "title": "Example 4: a model change with the pass mark fixed first",
+   "intro": "A translation service wants to move from the middle tier to the smallest tier to save money. Figures are illustrative.",
+   "doc": "<b>Test set:</b> 250 real documents across five document types, with human-checked translations. <b>Pass mark, written down before the run:</b> every type must score at least 0.85.",
+   "blocks": [
+    {
+     "label": "Results",
+     "text": "Contracts 0.91 · Manuals 0.90 · Marketing 0.88 · Medical leaflets 0.74 · Legal notices 0.72<br>Overall average: 0.83",
+     "note": "Two types are below the line. The average alone would only say “a bit worse”."
+    },
+    {
+     "label": "The decision",
+     "text": "Reject the full swap. Do not lower the bar to 0.70 because the team likes the saving.",
+     "note": "The bar was set before the data, so there is nothing to negotiate."
+    },
+    {
+     "label": "The salvage",
+     "text": "Send contracts, manuals and marketing to the smaller tier. Keep medical leaflets and legal notices on the middle tier, using the document type to route.",
+     "note": "Most of the saving, without the failures. A single average would have hidden this option."
+    }
+   ],
+   "lesson": "Fix the pass mark first, read results per type, and be willing to migrate only part of the work."
+  }
+ ],
+ "flip": {
+  "head": [
+   "If one fact changed…",
+   "Then pick",
+   "Because"
   ],
-  "rule": "Start with the middle tier. Treat the window as a ceiling and measure it. Match each phase to its own way of bringing context in. Agree the pass mark before the test, and read results per type."
+  "rows": [
+   [
+    "The test shows the middle tier misses the quality bar on one hard step",
+    "Strongest tier for that step only",
+    "Pay for quality only where the test shows it earns its place"
+   ],
+   [
+    "The job is a fixed-size task with the same long instructions every time",
+    "Monolithic with a cached start",
+    "Nothing accumulates, and the repeated start is cheap to reuse"
+   ],
+   [
+    "A conversation or agent loop keeps adding to the context",
+    "Progressive, plus compaction when long",
+    "The cost and size of each call would otherwise keep rising"
+   ],
+   [
+    "The source is large or changes faster than you redeploy",
+    "Retrieval",
+    "It fetches only the slice needed and stays current"
+   ],
+   [
+    "Summaries keep dropping exact IDs and numbers",
+    "Keep those in a separate structured list outside the summary",
+    "Compaction is one-way, so protect the details that decisions depend on"
+   ],
+   [
+    "No test set exists yet",
+    "Stay on the middle tier and build the test set first",
+    "Without a test there is no defensible reason to move, up or down"
+   ]
+  ]
+ },
+ "template": [
+  "Name which of the four decisions is being asked: tier, window size, how context arrives, or the gate.",
+  "Quote the clue from the question, such as “nearing the limit”, “changes often” or “after we see the results”.",
+  "Give the choice and the one-sentence reason, and name the cost or risk you accept.",
+  "If a change is involved, end with the test, the grader and the pass mark set in advance."
+ ],
+ "rule": "Start with the middle tier. Treat the window as a ceiling and measure it. Match each phase to its own way of bringing context in. Agree the pass mark before the test, and read results per type."
 }

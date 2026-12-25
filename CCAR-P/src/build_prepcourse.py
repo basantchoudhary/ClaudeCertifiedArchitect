@@ -79,7 +79,7 @@ def lesson_html(L: dict, traps: dict) -> str:
     extra = ""
     if L["n"] == 8:
         L["traps"] = list(dict.fromkeys(L.get("traps", []) + ["layer-the-context", "budget-the-peak", "who-holds-it"]))
-        extra = '<div class="box mint"><a href="Model-Context-Map/"><b>Mind map and four worked examples for this lesson</b></a>: model tier, window size, context strategy and the change gate, as one map.</div>'
+        extra = '<div class="box mint"><a href="Model-Context-Map/"><b>Mind map and four worked examples for this lesson</b></a>: model tier, window size, context strategy and the change gate, as one map.<br><a href="Compare-Two-Models/"><b>Comparing two model runs</b></a>: every measure, and what delta, regression signature and variance mean.</div>'
     plain = "".join(f"<p>{p}</p>" for p in L["plain"])
     words = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in L["words"])
     rules = "".join(f"<li>{r}</li>" for r in L["rules"])
@@ -275,6 +275,39 @@ def build_map(traps: dict, jsonname: str, outrel: str, depth: int, crumbs: str, 
     print(outrel, "built")
 
 
+def build_compare(traps: dict) -> None:
+    d = json.loads((HERE / "rag" / "compare-models.json").read_text())
+    first = "".join(f"<p>{x}</p>" for x in d["first"])
+    secs = "".join(f'<h2>{x["title"]}</h2><p>{x["intro"]}</p>{table({"head": x["head"], "rows": x["rows"]})}' for x in d["sections"])
+    w = d["worked"]
+    steps = "".join(f"<li>{x}</li>" for x in w["steps"])
+    exam = "".join(f"<li>{x}</li>" for x in d["exam"])
+    toc = " ".join(f'<a href="#sec{i}">{x["title"].split(". ", 1)[-1]}</a>' for i, x in enumerate(d["sections"]))
+    secs = "".join(f'<h2 id="sec{i}">{x["title"]}</h2><p>{x["intro"]}</p>{table({"head": x["head"], "rows": x["rows"]})}' for i, x in enumerate(d["sections"]))
+    rel = ["threshold-before-data", "bigger-is-not-better", "proxy-metrics", "evidence-before-ship", "measure-fairness"]
+    page = head(d["title"], "Every measure used to compare two model runs, in plain words: delta, regression, regression signature, variance, noise floor, cost per success, tail latency, and a worked A versus B example.",
+                "Prep-Course/Module-1/Compare-Two-Models/", 3) + f"""  <div class="crumbs"><a href="../../../">CCA-P start here</a> · <a href="../../">Prep course companion</a> · <a href="../">Module 1</a> · Comparing two models</div>
+  <h1>{d['title']}</h1>
+  <p class="lede">{d['lede']}</p>
+  {first}
+  <nav class="toc"><b>Sections:</b> {toc} <a href="#worked">Worked example</a> <a href="#exam">On the exam</a></nav>
+{secs}
+  <h2 id="worked">{w['title']}</h2><p>{w['intro']}</p><ol>{steps}</ol>
+  <div class="box mint"><b>So:</b> {w['lesson']}</div>
+  <h2 id="exam">How the exam words it</h2><ul class="know">{exam}</ul>
+  <div class="box butter"><b>Rule to remember:</b> {d['rule']}</div>
+  <p>Related traps: {' · '.join(f'<a href="../../../Trap-Gym/{t}/">{traps[t]["n"]}. {traps[t]["title"]}</a>' for t in rel if t in traps)}</p>
+  <p style="margin-top:3em">Explanations ours, in plain words. Figures are illustrative. Topic from Anthropic's partner prep course, Module 1. · <a href="../Model-Context-Map/">Model and context map</a> · <a href="../">Module 1 explained</a></p>
+</main>
+</body>
+</html>
+"""
+    out = ROOT / "Prep-Course" / "Module-1" / "Compare-Two-Models"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(page)
+    print("Compare-Two-Models built")
+
+
 def main() -> None:
     traps = {}
     for f in (HERE / "traps").glob("*.json"):
@@ -288,6 +321,7 @@ def main() -> None:
               ["chunk-by-structure", "retrieval-fit"],
               "A mind map and four worked examples for designing a RAG pipeline over contracts, handbooks and write-ups: chunk by the document, index by the question.",
               "Explanations and examples ours, in plain words. Exercise idea from Anthropic's partner prep course. · <a href=\"../\">RAG for the architect</a> · <a href=\"../../\">CCA-P start here</a>")
+    build_compare(traps)
     build_map(traps, "model-context-map.json", "Prep-Course/Module-1/Model-Context-Map", 3,
               '<a href="../../../">CCA-P start here</a> · <a href="../../">Prep course companion</a> · <a href="../">Module 1</a> · Model and context map',
               ["threshold-before-data", "layer-the-context", "budget-the-peak", "who-holds-it", "bigger-is-not-better", "technique-lightest"],

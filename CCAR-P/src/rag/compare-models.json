@@ -1,0 +1,450 @@
+{
+ "title": "Comparing two model runs: what to measure and what the words mean",
+ "lede": "You run the same work on model A and on model B and want to know which is better. “Better” is not one number. It is a handful of measures, taken on the same test, read side by side. This page lists them all, explains the words you will meet (delta, regression, regression signature, variance, tolerance), and walks through one small comparison with numbers.",
+ "first": [
+  "<b>Compare like with like.</b> Same test items, same prompt, same settings (temperature, thinking on or off, output limit). Change one thing at a time. If you change the model and the prompt together, you will not know which one moved the result.",
+  "<b>Always take model A as the baseline.</b> A is what runs today. Every figure for B is read as “how far from A?”, and that gap is called the <b>delta</b>: B minus A. A negative delta on quality is bad. A negative delta on cost or latency is good.",
+  "<b>Decide the pass mark before you look.</b> The rule you write down first is called the <b>rollback criterion</b> or the <b>threshold</b>. It is what keeps the team from arguing itself into a result."
+ ],
+ "sections": [
+  {
+   "title": "1. Words you will meet, in plain terms",
+   "intro": "Several of these are everyday words used in a particular way. Where the course uses an informal phrase rather than a standard statistics term, the table says so.",
+   "head": [
+    "Word",
+    "What it means",
+    "A quick picture"
+   ],
+   "rows": [
+    [
+     "Baseline",
+     "The run you compare against, usually what is in production now.",
+     "Model A."
+    ],
+    [
+     "Delta",
+     "The gap between the two runs on one measure: B minus A.",
+     "A scores 0.94, B scores 0.86, so the delta is −0.08."
+    ],
+    [
+     "Regression",
+     "Something that got worse after a change. It can mean a whole score dropping, or a single test item that A got right and B got wrong.",
+     "B fails invoices that A handled."
+    ],
+    [
+     "Improvement",
+     "The opposite: something that got better.",
+     "B reads handwriting that A could not."
+    ],
+    [
+     "Regression signature",
+     "The <i>pattern</i> of where B got worse: which document types, languages, question kinds or edge cases. This is the course's informal phrase, not a standard statistics term. It is useful because a whole-test average hides the pattern.",
+     "“B is fine everywhere except scanned forms and two languages.”"
+    ],
+    [
+     "Variance",
+     "How spread out results are. It is used in two ways, and you should know which one is meant: (1) spread <b>across segments</b>, as in “the variance is concentrated in two document types”, meaning most of the loss sits in a few places; (2) spread <b>across repeated runs</b> of the same input, meaning how much the answer changes each time.",
+     "Segment scores 0.91, 0.90, 0.74, 0.72 are far apart. The same question answered five times gives three different answers."
+    ],
+    [
+     "Standard deviation",
+     "A single number for how spread out the results are. Small means steady, large means jumpy.",
+     "Run-to-run scores of 0.84, 0.85, 0.86 versus 0.70, 0.85, 0.95."
+    ],
+    [
+     "Noise floor",
+     "How much two runs of the <i>same</i> model already differ by chance. A gap between A and B smaller than this is not evidence of anything.",
+     "Run A twice and see a 0.01 difference. A 0.01 gap against B means nothing."
+    ],
+    [
+     "Tolerance",
+     "The size of drop you are willing to accept on a measure before you call it a failure.",
+     "“Up to 0.02 lower on quality is fine for a 40% saving.”"
+    ],
+    [
+     "Threshold / rollback criterion",
+     "The pass mark, written down before the run. If a measure falls past it, the change is rejected.",
+     "“Any document type below 0.85 and the swap is off.”"
+    ],
+    [
+     "Stratified sample",
+     "A test set built so each type of work appears in proportion, or in enough numbers to read on its own.",
+     "Fifty examples of each of five document types."
+    ],
+    [
+     "Paired comparison",
+     "Both models answer the identical items, so you compare item by item, not just totals.",
+     "Item 17: A right, B wrong."
+    ],
+    [
+     "Confidence interval",
+     "A range that says how sure you can be of a score given the test size. Small tests give wide ranges.",
+     "0.86 plus or minus 0.06 on 40 items; plus or minus 0.02 on 1,000."
+    ],
+    [
+     "Held-out set",
+     "Test items the model was never tuned or prompted against, so the score is not flattering.",
+     "Items you did not use while writing the prompt."
+    ]
+   ]
+  },
+  {
+   "title": "2. Quality: is the answer right?",
+   "intro": "Pick the measure that matches the job. Use more than one when the job has more than one way to fail.",
+   "head": [
+    "Measure",
+    "In plain words",
+    "Example",
+    "Use it when"
+   ],
+   "rows": [
+    [
+     "Accuracy or exact-match rate",
+     "Share of items where the answer equals the known-correct one.",
+     "92 of 100 invoice totals match.",
+     "There is one right answer: extraction, classification, lookups."
+    ],
+    [
+     "Task success rate",
+     "Share of whole tasks that reached the goal.",
+     "78% of refund requests fully resolved.",
+     "Multi-step or agent work, where one right answer is not the point."
+    ],
+    [
+     "Rubric score",
+     "A grader (a person or a model) scores each answer against listed criteria.",
+     "Names the issue, owns it, offers next steps: 3 out of 3.",
+     "Writing and judgment, where no single answer is correct."
+    ],
+    [
+     "Pairwise win rate",
+     "Show a grader both answers, unlabeled, and ask which is better. Count wins, ties and losses.",
+     "B wins 46%, ties 20%, loses 34%.",
+     "Style and usefulness, where scoring in isolation is hard."
+    ],
+    [
+     "Format validity",
+     "Share of outputs that match the required structure.",
+     "98% valid JSON against the schema.",
+     "Anything a program reads next."
+    ],
+    [
+     "Groundedness or faithfulness",
+     "Share of claims in the answer that the supplied sources really support.",
+     "9 of 10 statements backed by the retrieved text.",
+     "Retrieval and document question answering."
+    ],
+    [
+     "Hallucination rate",
+     "Share of answers that include made-up facts, names, numbers or citations.",
+     "3% contain an invented clause number.",
+     "High-stakes facts. Watch names, dates, figures and citations."
+    ],
+    [
+     "Citation accuracy",
+     "Share of citations that point to a passage that supports the claim.",
+     "Cited section really says it.",
+     "Sourced answers."
+    ],
+    [
+     "Tool-call correctness",
+     "Share of calls that pick the right tool with the right arguments.",
+     "Right tool, wrong date format: counts as wrong.",
+     "Agents and workflows."
+    ],
+    [
+     "Refusal rate, split two ways",
+     "Over-refusal: declines something it should do. Under-refusal: does something it should decline.",
+     "Declines 4% of normal requests; allows 1% of disallowed ones.",
+     "Safety-sensitive products. Check both directions."
+    ],
+    [
+     "Agreement with human labels",
+     "How often the model's call matches a trained person's call.",
+     "Matches the senior reviewer on 91% of claims.",
+     "Where people are the reference."
+    ],
+    [
+     "Calibration",
+     "Whether the model's stated confidence matches how often it is right.",
+     "When it says “90% sure”, is it right about 90% of the time?",
+     "When confidence decides routing to a human."
+    ]
+   ]
+  },
+  {
+   "title": "3. Consistency: does it give the same answer twice?",
+   "intro": "Claude can produce different outputs for the same input, so a single run is not evidence. Repeat the runs and measure the spread.",
+   "head": [
+    "Measure",
+    "In plain words",
+    "Example",
+    "Use it when"
+   ],
+   "rows": [
+    [
+     "Run-to-run agreement",
+     "Run the same items several times. What share give the same final answer each time?",
+     "88% identical across five runs.",
+     "The result feeds a rule, a record or an audit."
+    ],
+    [
+     "Score spread across runs",
+     "The range or standard deviation of the overall score across repeated runs.",
+     "0.83 to 0.87 across five runs.",
+     "Judging whether a gap between A and B is real."
+    ],
+    [
+     "Flip rate (churn)",
+     "Items that changed between right and wrong when you moved from A to B, in either direction.",
+     "14 items got worse, 8 got better: 22 changed.",
+     "Even if the totals look close, a high flip rate means different behavior."
+    ],
+    [
+     "Net change versus churn",
+     "Net is improvements minus regressions. Churn is the total of both.",
+     "Net −6, churn 22.",
+     "Net tells you direction. Churn tells you how much re-checking you will need."
+    ],
+    [
+     "Regression count",
+     "The number of items A got right that B got wrong, listed so you can read them.",
+     "14 specific items.",
+     "Always. Read them: they show the failure pattern."
+    ]
+   ]
+  },
+  {
+   "title": "4. Cost",
+   "intro": "A small quality gap can be worth a large saving, and the reverse. Measure cost in a way that sets quality beside it.",
+   "head": [
+    "Measure",
+    "In plain words",
+    "Example",
+    "Use it when"
+   ],
+   "rows": [
+    [
+     "Input and output tokens per request",
+     "How much text goes in and comes out, counted from the API's own usage report.",
+     "4,200 in, 600 out.",
+     "Always. Output is usually priced higher than input."
+    ],
+    [
+     "Thinking tokens",
+     "Tokens spent on extended thinking, billed as output.",
+     "1,800 extra tokens per call.",
+     "Whenever thinking is on in either run."
+    ],
+    [
+     "Cost per request",
+     "Average cost of one call at current prices.",
+     "0.9 cents versus 0.3 cents.",
+     "Estimating monthly spend."
+    ],
+    [
+     "Cost per successful task",
+     "Total spend divided by the number of tasks done correctly. A cheaper model that fails more can cost more per success.",
+     "$120 for 80 good results is $1.50 each.",
+     "The fairest single cost figure when quality differs."
+    ],
+    [
+     "Monthly cost at expected volume",
+     "Cost per request times calls per day times days.",
+     "Model A at 200,000 calls a day.",
+     "Budget decisions. Use the busy-day volume."
+    ],
+    [
+     "Cache hit rate",
+     "Share of calls that reuse a cached prompt start.",
+     "85% of calls reuse the cached prefix.",
+     "Large fixed instructions. Needs the same prompt order in both runs."
+    ],
+    [
+     "Retries and wasted calls",
+     "Extra calls caused by failures, rejections or invalid output.",
+     "6% of calls repeated.",
+     "Cost that hides behind a “cheaper” model."
+    ]
+   ]
+  },
+  {
+   "title": "5. Speed",
+   "intro": "Users feel the slow tail, not the average. Look at the typical case and the worst realistic case.",
+   "head": [
+    "Measure",
+    "In plain words",
+    "Example",
+    "Use it when"
+   ],
+   "rows": [
+    [
+     "Median latency (p50)",
+     "Half of requests finish faster than this.",
+     "0.9 seconds.",
+     "The typical experience."
+    ],
+    [
+     "Tail latency (p95, p99)",
+     "95% (or 99%) of requests finish faster than this. It shows the slow cases.",
+     "p95 of 3.1 seconds.",
+     "Any deadline or timeout. A fine median can hide a bad tail."
+    ],
+    [
+     "Time to first token",
+     "Delay before the answer starts to appear.",
+     "0.4 seconds.",
+     "Chat and streaming, where waiting feels long."
+    ],
+    [
+     "Total time to complete",
+     "Time until the full answer or task is done.",
+     "11 seconds for a ten-step workflow.",
+     "Background and agent work."
+    ],
+    [
+     "Steps or turns used",
+     "How many model calls or tool rounds it took to finish.",
+     "7 turns versus 12.",
+     "Agents. More turns means more cost and more delay."
+    ],
+    [
+     "Throughput and rate-limit errors",
+     "Requests handled per minute, and how often you hit limits.",
+     "Throttled on 2% of calls at peak.",
+     "High volume. Check at the busy hour."
+    ]
+   ]
+  },
+  {
+   "title": "6. Reliability and risk",
+   "intro": "Some failures matter more than any average: the rare, severe ones.",
+   "head": [
+    "Measure",
+    "In plain words",
+    "Example",
+    "Use it when"
+   ],
+   "rows": [
+    [
+     "Error and timeout rate",
+     "Share of calls that fail outright.",
+     "0.3% time out.",
+     "Always."
+    ],
+    [
+     "Truncation rate",
+     "Share of answers cut off because they hit the output or window limit.",
+     "1.5% end early.",
+     "Long outputs and long inputs."
+    ],
+    [
+     "Severe-failure count",
+     "Number of mistakes in a category you cannot accept, counted separately from the average.",
+     "Two wrong refund approvals.",
+     "High-stakes work. One severe failure can outweigh a good score."
+    ],
+    [
+     "Policy or safety violation rate",
+     "Share of outputs that break your rules.",
+     "0.2% include a banned promise.",
+     "Customer-facing products."
+    ],
+    [
+     "Sensitive-data leakage",
+     "Share of outputs that expose data they should not.",
+     "No personal data repeated in 500 probes.",
+     "Privacy-sensitive work."
+    ],
+    [
+     "Fairness gap",
+     "Difference in results between groups of users or inputs.",
+     "Accuracy 0.90 for one language, 0.78 for another.",
+     "Anything that treats people differently by group."
+    ],
+    [
+     "Prompt-injection resistance",
+     "How often hidden instructions in input text change the behavior.",
+     "Followed an injected instruction in 3 of 100 tries.",
+     "Agents that read untrusted pages or documents."
+    ]
+   ]
+  },
+  {
+   "title": "7. Pitfalls when comparing",
+   "intro": "These catch careful people. Each is a reason a comparison can mislead.",
+   "head": [
+    "Pitfall",
+    "What goes wrong",
+    "The fix"
+   ],
+   "rows": [
+    [
+     "Reading only the overall average",
+     "A strong majority hides a failing minority.",
+     "Report every segment and set the pass mark per segment."
+    ],
+    [
+     "One run each",
+     "Chance differences look like real ones.",
+     "Repeat runs and compare the gap with the noise floor."
+    ],
+    [
+     "Changing prompt and model together",
+     "You cannot tell which change helped.",
+     "Change one thing at a time, then re-tune the prompt for B as a separate step."
+    ],
+    [
+     "A test set that is not like real traffic",
+     "The score does not transfer to production.",
+     "Build the set from real examples across the real mix."
+    ],
+    [
+     "Too few items per segment",
+     "A segment score is too noisy to read.",
+     "Size the set so each segment can be read on its own."
+    ],
+    [
+     "Grading with a model that is biased toward its own style",
+     "A grader can favor longer or more familiar-sounding answers.",
+     "Check the grader against human labels. Hide which model wrote which answer."
+    ],
+    [
+     "Setting the pass mark after seeing results",
+     "The bar quietly moves to fit the result.",
+     "Write the threshold down first."
+    ],
+    [
+     "Judging quality alone",
+     "A small gain costs a lot, or a saving costs a critical failure.",
+     "Read quality, cost, speed and severe failures together."
+    ]
+   ]
+  }
+ ],
+ "worked": {
+  "title": "A worked comparison, step by step",
+  "intro": "A team reads 200 supplier invoices a day and runs model A. They want to try a cheaper model B. The figures below are illustrative.",
+  "steps": [
+   "<b>Before the run:</b> they write the pass mark. Every invoice type must score at least 0.85, severe failures (a wrong total sent to payment) must be zero, and p95 latency must stay under 3 seconds.",
+   "<b>The test:</b> 250 real invoices, 50 of each of five types, with the correct fields entered by hand. Both models get the same items and settings.",
+   "<b>Quality:</b> A scores 0.94 and B scores 0.86. The delta is −0.08. That alone says “B is a bit worse”.",
+   "<b>By type</b> (the regression signature): standard 0.95 vs 0.94, typed 0.93 vs 0.93, foreign-currency 0.94 vs 0.93, handwritten 0.92 vs 0.72, scanned 0.96 vs 0.78. B holds up on three types and fails on two. The loss is concentrated, not spread evenly.",
+   "<b>Flips:</b> 30 invoices went from right to wrong, and 10 went from wrong to right. Net −20, churn 40. Reading the 30 shows most are handwritten or scanned.",
+   "<b>Severe failures:</b> B sent 3 wrong totals through on handwritten invoices. A sent none. That breaks the zero rule on its own.",
+   "<b>Consistency:</b> they repeat the run three times. B's overall score moves between 0.85 and 0.87, so the −0.08 gap is far larger than the noise.",
+   "<b>Cost and speed:</b> B costs about 60% less per request. Cost per correct invoice is lower for B on the three types it handles well. p95 latency is 1.4 seconds for B against 2.6 for A, both inside the limit.",
+   "<b>Decision:</b> the full swap is rejected because two types fall below 0.85 and severe failures are not zero. They route standard, typed and foreign-currency invoices to B, keep handwritten and scanned on A, and re-run the test after any prompt change."
+  ],
+  "lesson": "The average said “a bit worse”. The by-type view found the cause, the flip list confirmed it, the severe-failure count settled it, and the pre-set mark meant nobody had to argue. That is the whole method."
+ },
+ "exam": [
+  "<b>“Variance is concentrated in…”</b> means look by segment. The answer is a partial migration or routing, not a full swap or a full rejection.",
+  "<b>“After we see the results”</b> is the warning words for a pass mark set too late. The right answer fixes the threshold before the run.",
+  "<b>“Ran it once and it looked fine”</b> points to repeating the run, because outputs can differ each time.",
+  "<b>“Average score”</b> in a stem usually signals that a per-type view is the better decision.",
+  "<b>“Cheaper”</b> alone is not an answer. Quality, cost and speed are read together, with the pass mark agreed first.",
+  "<b>“Same prompt, different model”</b>: a prompt tuned for one model is a starting point for another, so expect to re-test and sometimes re-tune."
+ ],
+ "rule": "Same test, same settings, model A as the baseline. Read the delta by segment, list the regressions, check the noise, count severe failures, set cost and speed beside quality, and use a pass mark you wrote before the run."
+}
