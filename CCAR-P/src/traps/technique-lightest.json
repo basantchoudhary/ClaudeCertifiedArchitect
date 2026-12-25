@@ -1,0 +1,119 @@
+{
+ "n": 23,
+ "slug": "technique-lightest",
+ "title": "Use the lightest technique that works",
+ "domain": "D2 · Models, Prompting &amp; Context",
+ "lines": ["2.3", "2.1", "3.3"],
+ "glance": "Start with a plain instruction; add examples only when showing is easier than telling, step-by-step reasoning only when conditions interact, and extended thinking only when an eval shows a gap.",
+ "story": [
+  "Every prompting technique has a price, paid on every call. A plain instruction with clear definitions is called <b>zero-shot</b>, because it gives the model no examples. <b>Few-shot</b> adds a handful of worked examples, which helps when the format or judgment is easier to show than to describe, for example pulling fields out of documents whose layouts all differ. <b>Chain-of-thought</b> asks the model to reason step by step before answering, which helps when the answer depends on several conditions that interact. Each step adds tokens and delay to every call.",
+  "Examples need care. If most of them show one outcome, the model leans towards that outcome, so they must be balanced across the real cases. They also go stale: if the rules change and the examples do not, the examples quietly steer the model wrong.",
+  "<b>Extended thinking</b> lets the model spend extra output tokens working a problem through before it replies. You pay for those tokens and wait for them. Turn it on only after an eval on labeled cases shows an accuracy gap that prompt work did not close. A simple routing or classification step does not need it and can run on a smaller, faster model. Remember that one prompt can behave differently on different model tiers, so a prompt tuned for one tier is a starting point for another, not a guarantee."
+ ],
+ "situation": "A regional blood-donation service sorts incoming donor emails into five named categories, such as “appointment change” and “eligibility question”. Each category has a clear written definition, and a quick check shows the categories rarely overlap. The team must pick a technique for the sorting step, which runs on thousands of emails a day.",
+ "options": [
+  {"id": "A", "t": "Zero-shot: a clear instruction with the five category definitions."},
+  {"id": "B", "t": "Few-shot: the instruction plus a handful of labeled example emails."},
+  {"id": "C", "t": "Chain-of-thought: ask for step-by-step reasoning before the label."},
+  {"id": "D", "t": "Zero-shot with extended thinking turned on for every email."}
+ ],
+ "worlds": [
+  {
+   "name": "As written",
+   "fact": "The categories are well specified, clearly defined and rarely overlap.",
+   "winner": "A",
+   "why": "A clear instruction with definitions already describes the task. Anything heavier adds cost and delay on every one of thousands of calls for no gain.",
+   "losers": {
+    "B": "Examples add tokens to every call, and the definitions already say what the model needs.",
+    "C": "Reasoning steps lengthen every reply, and a clear label needs no chain of logic.",
+    "D": "Extended thinking is billed and slow, and nothing shows a gap that would justify it."
+   }
+  },
+  {
+   "name": "Varied layouts",
+   "fact": "The step now pulls dates, clinic names and amounts from forwarded forms whose layouts differ widely, and the format is hard to describe in words.",
+   "winner": "B",
+   "why": "Here it is easier to show than to tell. A few examples covering the different layouts, balanced across them, teach the pattern better than a long description.",
+   "losers": {
+    "A": "A written description cannot cover so many layouts, so fields will be missed.",
+    "C": "Reasoning does not teach what each layout looks like; the problem is format, not logic.",
+    "D": "Extra thinking is a cost with no evidence of need, and it does not show the format."
+   }
+  },
+  {
+   "name": "Interacting conditions",
+   "fact": "The step now decides whether a donor qualifies for an early return, and the answer depends on age, weight and weeks since last donation together, with rules that override each other.",
+   "winner": "C",
+   "why": "The answer depends on a sequence of interacting conditions. Working through them step by step is what chain-of-thought is for.",
+   "losers": {
+    "A": "A direct answer can skip an overriding rule when conditions interact.",
+    "B": "Examples show outcomes, but they cannot cover every combination of conditions.",
+    "D": "Extended thinking may help later, but only if an eval shows prompt work left a gap."
+   }
+  }
+ ],
+ "signals": [
+  "“clear definitions”, “named categories”, a simple routing or classification step",
+  "“layouts vary” or a format that is hard to describe in words",
+  "several conditions that “interact” or “override” each other",
+  "“prompt work has not closed the gap on the labeled eval”",
+  "examples that are mostly one outcome, or written before the rules changed"
+ ],
+ "remember": "Start with zero-shot. Add examples when showing beats telling, step-by-step reasoning when conditions interact, and extended thinking only when a measured gap remains.",
+ "practice": [
+  {
+   "stem": "A freight broker's assistant judges whether a contract's clauses conflict. The prompt already has balanced examples and step-by-step instructions. On 300 labeled cases it scores 78 percent against a 90 percent target, and the misses are long contracts with many interacting clauses. Latency is not tight. What should the architect try next?",
+   "select": 1,
+   "options": [
+    "Add more examples drawn from the failing cases.",
+    "Move the step to a smaller, faster model and compare scores.",
+    "Rewrite the prompt with longer, more detailed reasoning instructions.",
+    "Turn on extended thinking for this step and re-run the same eval."
+   ],
+   "key": [3],
+   "why": "The deciding fact: prompt work, examples and step-by-step instructions are already in place, and a labeled eval shows a measured gap. That is the case for extended thinking, checked on the same eval.",
+   "traps": [
+    "Works early on, but examples are already in place and the gap is in multi-clause reasoning.",
+    "Works for simple steps, but a harder reasoning task usually loses accuracy on a smaller model.",
+    "The runner-up: it would win if the prompt work had not been done yet, but the instructions are already there.",
+    null
+   ]
+  },
+  {
+   "stem": "A ski resort summarizes guest feedback forms into two sentences for the duty manager, on about 20,000 forms a day. A review of 40 outputs from a plain instruction shows the length and tone are already right. A colleague suggests adding six examples and a reasoning step “to be safe”. What should the architect do?",
+   "select": 1,
+   "options": [
+    "Keep the plain instruction, and add more only if an eval shows a problem.",
+    "Add six example summaries to every prompt for consistency.",
+    "Add a reasoning step before every summary for accuracy.",
+    "Turn on extended thinking so each summary is more thoughtful."
+   ],
+   "key": [0],
+   "why": "The deciding fact: a bounded task where the plain prompt already meets the brief. Anything added is paid for on every one of 20,000 calls without a measured need.",
+   "traps": [
+    null,
+    "Helps when format is hard to describe, but here the format is already right.",
+    "Helps with interacting conditions, but a short summary has none.",
+    "Billed and slower on every call, with no measured gap to close."
+   ]
+  },
+  {
+   "stem": "A bike-share company classifies rider messages into six categories using eight few-shot examples. Seven of the eight examples are complaints, and the model now labels many neutral questions as complaints. Real traffic is mostly questions and booking changes. What is the best fix?",
+   "select": 1,
+   "options": [
+    "Add more complaint examples so the model learns the pattern better.",
+    "Switch to the most capable model tier and keep the same examples.",
+    "Rebalance the examples to cover every category in proportion to real traffic.",
+    "Replace the examples with a chain-of-thought instruction for every message."
+   ],
+   "key": [2],
+   "why": "The deciding fact: the examples are skewed towards one outcome. Unbalanced examples bias the output, so the examples must reflect the real mix of cases.",
+   "traps": [
+    "Makes the bias stronger, because the model leans further towards complaints.",
+    "A larger model still follows the skewed examples, so the bias stays.",
+    null,
+    "Adds cost on every call, and the problem is the examples, not a lack of reasoning."
+   ]
+  }
+ ]
+}

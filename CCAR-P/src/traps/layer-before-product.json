@@ -1,0 +1,145 @@
+{
+ "n": 20,
+ "slug": "layer-before-product",
+ "title": "Name the user first, then pick the entry point",
+ "domain": "D3 · Integration",
+ "lines": [
+  "1.1",
+  "3.7",
+  "7.1"
+ ],
+ "glance": "The entry point follows the user and the work, so name who touches Claude first; the build-time interface and the cloud route are separate choices.",
+ "story": [
+  "Three different layers are easy to mix up. The <b>entry point</b> is what a person or system actually touches: the ready-made Claude chat (with shared Projects of documents), Claude Code, Cowork, or your own application built on the API. The <b>build-time interface</b> is how engineers write code against Claude: the direct API, the SDKs, MCP (a shared plug standard for tools) or the Agent SDK (a kit for agents that loop over many turns). The <b>delivery route</b> is whose cloud carries the traffic: direct, Bedrock, Vertex or Foundry.",
+  "People say “it is all Claude underneath”, and that is true, but it does not make every entry point right for every user. Ask who the user is and what the work looks like. Non-technical staff asking questions over approved documents want a ready-made chat. Engineers changing a codebase want Claude Code. A product with its own customer login, custom workflow and audit trail needs your own application on the API or an SDK, with checks in your server code. An agent that must loop many turns inside your product fits the Agent SDK.",
+  "MCP is the right pick only when the same tools must be reachable from two or more Claude clients. And a rule with real consequences, such as a compliance check, belongs in plain server-side code that runs every time, not in a subagent that is asked to remember it."
+ ],
+ "situation": "A chain of veterinary clinics wants Claude to help its nurses and receptionists, none of whom write code, find answers in the chain's approved treatment protocols and policy documents. Nothing is shown to pet owners, and no new software is planned. Which entry point should the architect choose?",
+ "options": [
+  {
+   "id": "A",
+   "t": "A ready-made Claude chat workspace with a shared Project holding the approved documents."
+  },
+  {
+   "id": "B",
+   "t": "Claude Code installed on each clinic computer, pointed at a folder of documents."
+  },
+  {
+   "id": "C",
+   "t": "A custom application on the API with its own login, workflow and server-side checks."
+  },
+  {
+   "id": "D",
+   "t": "An MCP server that exposes the documents to any Claude client the staff choose."
+  }
+ ],
+ "worlds": [
+  {
+   "name": "As written",
+   "fact": "The users are non-technical staff asking questions over approved documents, with no customers involved.",
+   "winner": "A",
+   "why": "The work is chat over a fixed document set for people who do not code. The ready-made chat with a Project is built for exactly that and needs no development.",
+   "losers": {
+    "B": "Claude Code is a tool for engineers working in code; it is a poor fit for receptionists.",
+    "C": "A custom app would work, but it adds build and upkeep cost for a need the ready-made chat already meets.",
+    "D": "Nobody here needs the same tools in several clients, so a shared MCP server solves a problem this team does not have."
+   }
+  },
+  {
+   "name": "Engineers refactoring",
+   "fact": "The users are the chain's own software engineers, who want help restructuring the booking system's codebase.",
+   "winner": "B",
+   "why": "The work happens in a code repository, from a terminal or editor, which is what Claude Code is for.",
+   "losers": {
+    "A": "A chat window cannot read, edit and test the repository the way a coding tool does.",
+    "C": "Building a custom application for the team's own coding is far more work than using the tool made for it.",
+    "D": "An MCP server shares tools across clients, but the engineers need a coding environment first."
+   }
+  },
+  {
+   "name": "Customer-facing product",
+   "fact": "Pet owners will use the assistant inside the chain's own app, which has its own login, and every answer must be checked and logged on the server.",
+   "winner": "C",
+   "why": "The product needs the chain's own login, workflow and audit trail, so the chain builds the entry point itself on the API, with the checks in its server code.",
+   "losers": {
+    "A": "Ready-made chat seats cannot give pet owners the chain's own login and audit trail.",
+    "B": "Claude Code is a developer tool, not something to hand to pet owners.",
+    "D": "MCP shares tools between clients; it does not supply the app, login or checks the product needs."
+   }
+  }
+ ],
+ "signals": [
+  "“non-technical staff” or “no new software is planned”",
+  "“engineers” working in a “codebase” or repository",
+  "“its own login”, “SSO”, “audit trail” or “server-side checks”",
+  "the same tools needed by “two or more” Claude clients",
+  "a rule that “must hold every time” (compliance)",
+  "“it is all Claude underneath” offered as the reason"
+ ],
+ "remember": "Name the user and the work first. Ready-made chat for non-technical staff, Claude Code for engineers, your own API app when you need your own login and checks, MCP only when tools are shared across clients.",
+ "practice": [
+  {
+   "stem": "A customs-brokerage firm's clearing agents are non-technical and want to ask questions about 200 approved tariff guides and draft short summaries. The firm's IT lead says, “We are an engineering shop, so let's build our own front end.” There are no outside users and no special login needs. What should the architect recommend?",
+   "select": 1,
+   "options": [
+    "Build a web application on the API with its own login and document upload.",
+    "Install Claude Code on each agent's laptop and point it at a folder.",
+    "Write an MCP server that exposes the tariff guides to every Claude client.",
+    "Share a ready-made Claude chat workspace with a Project holding the guides."
+   ],
+   "key": [
+    3
+   ],
+   "why": "The deciding fact: non-technical users, approved documents, no outside users and no special login. Ready-made chat already covers this, and a custom build is cost without a need.",
+   "traps": [
+    "Works when you need your own login or customer-facing features, but none is required here.",
+    "Works for engineers in code, but clearing agents are not developers.",
+    "Works when several clients need the same tools, but only one chat is needed.",
+    null
+   ]
+  },
+  {
+   "stem": "A farm-equipment maker is adding a farming-advice assistant to its dealer app. Dealers sign in through the maker's identity system, answers must be checked against warranty rules on the server, and every exchange must be logged for audit. Which entry point fits?",
+   "select": 1,
+   "options": [
+    "Call the API from the app's own backend, with the maker's login and checks.",
+    "Give dealers seats in the ready-made Claude chat with a Project of manuals.",
+    "Install Claude Code for dealer staff and point it at the manual library.",
+    "Build an MCP server and ask each dealer to connect a Claude client."
+   ],
+   "key": [
+    0
+   ],
+   "why": "The deciding fact: the maker's own login, server-side warranty checks and audit logging inside its own app. That means the maker builds the entry point on the API.",
+   "traps": [
+    null,
+    "Works for staff chat over documents, but cannot give dealers the maker's own login, checks and audit.",
+    "Works for engineers in code, but dealers are not developers.",
+    "Works when tools are shared across clients, but it supplies no app, login or checks."
+   ]
+  },
+  {
+   "stem": "A telecoms firm has two teams: network engineers working in Claude Code, and analysts using the Claude desktop app. Both need the same fault-ticket lookup and the same read-only inventory tool, and security wants one reviewed integration. One rule must hold every time: closing a ticket needs a manager's approval. Which two actions fit best?",
+   "select": 2,
+   "options": [
+    "Write separate connector code for each team's client and review both.",
+    "Build one MCP server for the ticket and inventory tools, shared by both clients.",
+    "Put the approval rule in a reviewer subagent that is told to check closures.",
+    "Give every analyst Claude Code so both teams use the same entry point.",
+    "Enforce the approval rule in the ticket tool's own server-side code."
+   ],
+   "key": [
+    1,
+    4
+   ],
+   "why": "The deciding facts: the same tools are needed from two clients, and one rule must hold every time. One shared MCP server serves both clients, and the approval check belongs in deterministic server code.",
+   "traps": [
+    "Works for one client, but duplicates the integration and the review.",
+    null,
+    "Works as an extra reviewer, but a subagent can miss a rule that must hold every time.",
+    "Works for engineers, but it ignores the analysts' work and the shared-tool need.",
+    null
+   ]
+  }
+ ]
+}

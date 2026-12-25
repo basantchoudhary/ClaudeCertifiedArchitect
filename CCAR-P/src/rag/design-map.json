@@ -1,0 +1,221 @@
+{
+ "title": "Mind map: design a RAG pipeline for a mixed document set",
+ "lede": "A worked design exercise from the prep course, turned into a map. A services firm has about 4,000 documents of three kinds, and its team asks three kinds of question. The task is to pick a chunking method for each kind of document, then one indexing strategy for the whole collection, and to name the trade-off you accept.",
+ "premise": [
+  "<b>Chunking</b> is how you cut documents into the pieces that get retrieved. You choose it by looking at <b>the documents</b>: do they have numbered sections, or is it flowing prose?",
+  "<b>Indexing</b> is how those pieces are made findable. You choose it by looking at <b>the questions</b>: do people ask with exact names and codes, or with ideas in their own words?",
+  "Two separate choices, made from two separate kinds of evidence. Mixing them up is the usual mistake."
+ ],
+ "root": "4,000 documents · 3 document types · 3 question types",
+ "branches": [
+  {
+   "name": "Chunking: decided by the documents",
+   "color": "peri",
+   "nodes": [
+    {
+     "head": "Client contracts",
+     "clue": "“highly structured, section-numbered”",
+     "pick": "Hierarchical",
+     "why": "Keep each clause whole, and keep its section heading with it. Retrieve at the section level so a clause is never cut in half."
+    },
+    {
+     "head": "Methodology handbook",
+     "clue": "“structured, with defined procedures”",
+     "pick": "Hierarchical",
+     "why": "Same reason: a procedure only makes sense as a whole, under its heading."
+    },
+    {
+     "head": "Project write-ups",
+     "clue": "“long-form prose”",
+     "pick": "Semantic",
+     "why": "There are no section numbers to follow, so cut where the meaning changes. Each chunk then reads as a complete thought."
+    },
+    {
+     "head": "Rejected: fixed-size",
+     "clue": "uniform spans with overlap",
+     "pick": "Not here",
+     "why": "It slices through clauses and ideas. It is for uniform text with weak natural boundaries, such as plain logs."
+    }
+   ]
+  },
+  {
+   "name": "Indexing: decided by the questions",
+   "color": "mint",
+   "nodes": [
+    {
+     "head": "“Find the termination clause in the Acme contract”",
+     "clue": "an exact target with a name",
+     "pick": "Sparse (keyword)",
+     "why": "Keyword matching catches exact names and terms that meaning-based search can blur."
+    },
+    {
+     "head": "“What does our methodology say about X?”",
+     "clue": "a concept, in the asker’s own words",
+     "pick": "Dense (embeddings)",
+     "why": "Matches meaning, so different wording still finds the right passage."
+    },
+    {
+     "head": "“Summarize how we handled engagements like this”",
+     "clue": "broad synthesis across write-ups",
+     "pick": "Dense",
+     "why": "Meaning decides the match. Pull back several relevant chunks, since no single chunk holds the answer."
+    },
+    {
+     "head": "All three kinds arrive",
+     "clue": "mixed query pattern",
+     "pick": "Hybrid + rank fusion",
+     "why": "Run both searches and merge the two ranked lists (reciprocal rank fusion scores each result by its rank in each list)."
+    }
+   ]
+  },
+  {
+   "name": "The trade-off you accept",
+   "color": "butter",
+   "nodes": [
+    {
+     "head": "What you pay",
+     "clue": "",
+     "pick": "More compute and one more step",
+     "why": "Two searches instead of one, plus the merge step. Retrieval is a little slower and the pipeline has more parts to maintain."
+    },
+    {
+     "head": "What you get",
+     "clue": "",
+     "pick": "Both question styles answered",
+     "why": "Neither search alone covers exact lookups and concept questions. Each alone would miss one whole kind of question."
+    },
+    {
+     "head": "The deciding constraint",
+     "clue": "",
+     "pick": "Variety of questions",
+     "why": "The extra cost is justified because the question set truly needs both modes. Say that sentence in your answer."
+    }
+   ]
+  }
+ ],
+ "flip": {
+  "head": [
+   "If one fact changed…",
+   "Then pick",
+   "Because"
+  ],
+  "rows": [
+   [
+    "Every question quotes an exact ID or code",
+    "Sparse (keyword) only",
+    "No meaning-matching is needed, and it is cheaper and simpler"
+   ],
+   [
+    "Every question is a concept in everyday wording",
+    "Dense only",
+    "Hybrid would add cost for no gain"
+   ],
+   [
+    "The documents were uniform machine logs with no structure",
+    "Fixed-size chunks with overlap",
+    "There is no structure to preserve and no prose boundaries to find"
+   ],
+   [
+    "The whole collection were a 40-page handbook",
+    "Skip retrieval: put it in the prompt and cache it",
+    "A small, stable set removes retrieval misses entirely"
+   ],
+   [
+    "Staff always name the client in the question",
+    "Add a client filter before searching",
+    "A filter on the client narrows the contracts first. A sensible extra, though not part of the model answer."
+   ]
+  ]
+ },
+ "template": [
+  "Name each document type, quote its clue from the question, and name its chunking method.",
+  "Name the indexing strategy and quote the question styles that force it.",
+  "State what the choice costs: more compute and a merge step.",
+  "End with the deciding constraint in one sentence: the variety of questions."
+ ],
+ "rule": "Cut by the document. Index by the question. Hybrid earns its cost only when the questions really come in both exact and conceptual forms.",
+ "examples": [
+  {
+   "title": "Example 1: the same contract page, cut two ways",
+   "intro": "Here is a short stretch of a made-up contract. Watch where each method puts the cuts.",
+   "doc": "<b>7. Termination</b><br>7.1 Either party may end this agreement by giving 60 days' written notice.<br>7.2 If the Client ends it within the first 12 months, the Client pays a fee of 25% of the remaining fees.<br><b>8. Confidentiality</b><br>8.1 Each party must keep the other's information private.",
+   "blocks": [
+    {
+     "label": "Fixed-size (every 20 words, with overlap) ✗",
+     "text": "Chunk 3: “…giving 60 days' written notice. 7.2 If the Client ends it within the first 12 months, the Client pays a fee of”<br>Chunk 4: “fee of 25% of the remaining fees. 8. Confidentiality 8.1 Each party must keep…”",
+     "note": "The fee clause is split in two. A question about the early-exit fee may retrieve chunk 3 and never see the 25%. A termination clause is also glued to the start of Confidentiality."
+    },
+    {
+     "label": "Hierarchical (one chunk per section) ✓",
+     "text": "Chunk “7. Termination”: 7.1 and 7.2 together, with the heading kept.<br>Chunk “8. Confidentiality”: 8.1.",
+     "note": "Each clause arrives whole, and the heading travels with it, so the model knows it is reading the termination section of this contract."
+    }
+   ],
+   "lesson": "Contracts and handbooks have numbered sections, so cut on the numbers. That is why the clue “section-numbered” points to hierarchical chunking."
+  },
+  {
+   "title": "Example 2: prose with no headings",
+   "intro": "A project write-up is a few pages of narrative with no numbers to follow.",
+   "doc": "“…The client's data arrived in three different formats, so we spent the first month agreeing one standard. [meaning shifts: now the team] The team then split into two squads, one for the loading code and one for the reports. [meaning shifts: now the result] By month four the reports were live, and usage doubled after the finance team joined…”",
+   "blocks": [
+    {
+     "label": "Semantic chunking ✓",
+     "text": "Chunk A: the data-format problem and how the standard was agreed.<br>Chunk B: how the team organised itself.<br>Chunk C: the outcome.",
+     "note": "Cuts fall where the topic changes, so each chunk makes sense alone. A question about “how did you handle messy client data” lands cleanly on chunk A."
+    },
+    {
+     "label": "Fixed-size ✗",
+     "text": "A cut that falls halfway through “…so we spent the first month agreeing one” and continues “standard. The team then split…”",
+     "note": "The idea and its payoff end up in different chunks, and the retrieved piece alone reads as half a thought."
+    }
+   ],
+   "lesson": "No structure to follow means follow the meaning. “Long-form prose” is the clue for semantic chunking."
+  },
+  {
+   "title": "Example 3: why one search is not enough",
+   "intro": "Two real-looking questions from the firm's team, and what each kind of search does with them.",
+   "doc": "<b>Question A:</b> “Find the termination clause in the Acme contract.”<br><b>Question B:</b> “How do we usually stop a project's scope from creeping?”",
+   "blocks": [
+    {
+     "label": "Question A with meaning-only (dense) search",
+     "text": "Returns termination clauses from many contracts, because they all mean nearly the same thing. The Acme one may be ranked fifth.",
+     "note": "Meaning cannot tell Acme's clause from everyone else's. The word “Acme” is the whole point."
+    },
+    {
+     "label": "Question A with keyword (sparse) search",
+     "text": "Finds the chunks that contain “Acme” and “termination”, and the Acme clause comes first.",
+     "note": "Exact names and terms are what keyword search is good at."
+    },
+    {
+     "label": "Question B with keyword search",
+     "text": "Looks for “scope” and “creeping”. The handbook says: “All changes to agreed work go through a change request.” It shares no words, so it is missed.",
+     "note": "The handbook answers the question without using the asker's words."
+    },
+    {
+     "label": "Question B with meaning-based (dense) search",
+     "text": "Matches the idea of controlling changes to agreed work and returns the change-request procedure at the top.",
+     "note": "This is what dense search is for."
+    }
+   ],
+   "lesson": "Exact-target question: keyword. Idea-in-my-own-words question: meaning. Both kinds arrive, so run both: hybrid."
+  },
+  {
+   "title": "Example 4: merging the two result lists",
+   "intro": "Hybrid search gives you two ranked lists. Reciprocal rank fusion gives each result a score from its position in each list and adds them up. A commonly used form is 1 divided by (60 plus the rank).",
+   "doc": "<b>Dense list:</b> 1st = A, 2nd = B, 3rd = C<br><b>Keyword list:</b> 1st = C, 2nd = D, 3rd = B",
+   "blocks": [
+    {
+     "label": "Scores",
+     "text": "A: 1/61 = 0.0164 (dense only)<br>B: 1/62 + 1/63 = 0.0161 + 0.0159 = 0.0320 (both lists)<br>C: 1/63 + 1/61 = 0.0159 + 0.0164 = 0.0323 (both lists)<br>D: 1/62 = 0.0161 (keyword only)",
+     "note": "Final order: C, then B, then A, then D."
+    },
+    {
+     "label": "What to notice",
+     "text": "A was first in one list, yet finishes third. C and B each appear in both lists, so they win.",
+     "note": "Results that both searches like float to the top. That is the point of fusing: agreement between two different ways of looking is strong evidence."
+    }
+   ],
+   "lesson": "You do not need to compute this in the exam. You need to know it exists, that it needs little tuning, and that it is how two ranked lists become one."
+  }
+ ]
+}

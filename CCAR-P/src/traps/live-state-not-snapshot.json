@@ -1,0 +1,122 @@
+{
+ "n": 17,
+ "slug": "live-state-not-snapshot",
+ "title": "Ask the live system, not the saved copy",
+ "domain": "D1 · Solution Design &amp; Architecture",
+ "lines": ["1.2", "3.6"],
+ "glance": "Retrieval over an index suits knowledge that rarely changes; a value that another system owns and changes all day needs a tool call to that system.",
+ "story": [
+  "An <b>index</b> is a prebuilt, searchable copy of your documents. Someone cuts the documents into pieces, stores them in a form that is quick to search, and rebuilds the copy now and then. <b>Retrieval</b> means finding the best-matching pieces in that copy and handing them to Claude along with the question. It is a lookup in a photograph taken earlier.",
+  "That is perfect for knowledge that holds still: manuals, policies, FAQs. It is the wrong tool for a value that another system owns and changes by itself, such as seats left on a ferry, stock on a shelf or the number of tickets in a queue. For those you use a <b>tool call</b>: Claude asks the system of record (the system that is the official source of that value) and gets today's answer, not the photograph's.",
+  "The clues are symptoms. Answers that were true yesterday, answers that change after each index rebuild, and answers that contradict the database all point to a category error. A better embedding model finds the same stale piece more reliably. A stricter similarity threshold filters pieces, not time. A faster refresh narrows the gap but never closes it, so it is only a fair compromise when the live system cannot be asked at all."
+ ],
+ "situation": "A ferry operator's assistant answers passenger questions from an index of timetables, fare rules and a nightly copy of seat availability. Passengers ask “Are there seats left on the 6 pm crossing?” and get answers that were true last night. The booking system has a lookup service. Which change should the architect make?",
+ "options": [
+  {"id": "A", "t": "Switch to a better embedding model so the right availability piece is found more reliably."},
+  {"id": "B", "t": "Give the assistant a tool that asks the booking system for current seat availability."},
+  {"id": "C", "t": "Shorten the index refresh from nightly to every five minutes."},
+  {"id": "D", "t": "Keep retrieval and widen it to cover the timetables, fare rules and notices."}
+ ],
+ "worlds": [
+  {
+   "name": "As written",
+   "fact": "Seat availability is owned by the booking system, changes with every sale, and the system has a lookup service.",
+   "winner": "B",
+   "why": "The value is owned elsewhere and changes independently. Asking the booking system returns the real number at the moment of the question.",
+   "losers": {
+    "A": "A better embedding finds the same stale copy more reliably; the copy is still last night's.",
+    "C": "Five-minute-old data is still a copy, and rebuilding an index that often is heavy work when a direct lookup exists.",
+    "D": "Retrieval is right for timetables and rules, but seat counts are not stable knowledge."
+   }
+  },
+  {
+   "name": "Stable knowledge",
+   "fact": "The failing questions ask about luggage allowances and fare rules, which change a few times a year after a published notice.",
+   "winner": "D",
+   "why": "Rules that rarely change are exactly what an index is for. Rebuild it when a notice is published and retrieval stays correct.",
+   "losers": {
+    "A": "The right pieces are already being found; a better embedding fixes nothing here.",
+    "B": "A live lookup has nothing to ask: there is no system holding a changing value, only documents.",
+    "C": "Rules change a few times a year, so refreshing every five minutes is cost with no benefit."
+   }
+  },
+  {
+   "name": "No live access",
+   "fact": "The booking system offers no lookup service, only an export file, and passengers accept figures that are up to an hour old.",
+   "winner": "C",
+   "why": "With no system to ask and a tolerance for old data, a shorter refresh is the best available compromise.",
+   "losers": {
+    "A": "Finding pieces better does not make the copy newer.",
+    "B": "There is no lookup service to call, so a tool would have nothing to connect to.",
+    "D": "Widening retrieval adds more documents, not fresher seat numbers."
+   }
+  }
+ ],
+ "signals": [
+  "“answers were true last night”",
+  "a value owned by another system that changes on its own (stock, status, balance, queue)",
+  "answers that contradict the database",
+  "answers that shift after each index refresh",
+  "“the system has a lookup service or API”",
+  "content that changes only a few times a year (retrieval fits)"
+ ],
+ "remember": "Retrieval is for knowledge that holds still. If another system owns the value and it changes all day, call that system.",
+ "practice": [
+  {
+   "stem": "A pharmacy chain's assistant answers “Is my prescription ready?” from an index rebuilt each morning from the dispensing system. Customers keep arriving to find the order was not ready, or was collected hours ago. The dispensing system already exposes a status lookup service. What should the architect do?",
+   "select": 1,
+   "options": [
+    "Rebuild the index every ten minutes instead of each morning.",
+    "Raise the similarity threshold so only close status matches are returned.",
+    "Re-embed the index with a larger embedding model.",
+    "Have the assistant call the dispensing system's status lookup for each order."
+   ],
+   "key": [3],
+   "why": "The deciding fact: the status is owned by the dispensing system, changes through the day, and can be asked directly. A tool call returns the real status.",
+   "traps": [
+    "Works when no lookup exists, but a ten-minute-old copy can still mislead, and a lookup is available.",
+    "Works for filtering weak matches, but it does nothing about time.",
+    "Works for matching meaning, but it finds the same out-of-date record.",
+    null
+   ]
+  },
+  {
+   "stem": "A museum's visitor assistant answers questions about opening hours, school-group rules and accessibility from an index. These policies change a few times a year, each change is reviewed and published through the content system, and the index is rebuilt on every publish. A colleague suggests querying the content system live for every question. What should the architect do?",
+   "select": 1,
+   "options": [
+    "Keep retrieval and rebuild the index whenever a policy is published.",
+    "Replace the index with a live call to the content system on every question.",
+    "Refresh the index every minute with a scheduled job that polls for edits.",
+    "Move to a more accurate embedding model before the next rebuild."
+   ],
+   "key": [0],
+   "why": "The deciding fact: the content changes rarely and goes through review before publishing. A rebuilt-on-publish index is always current for this kind of knowledge.",
+   "traps": [
+    null,
+    "Works for values that change all day, but these are reviewed policies, so every question would pay for a call that returns the same text.",
+    "Works when edits are frequent, but here a rebuild on publish already keeps the copy current.",
+    "Works for matching quality, but nothing in the stem says matching is the problem."
+   ]
+  },
+  {
+   "stem": "An electricity retailer's assistant handles two kinds of question: “What does my tariff say about peak hours?” and “What is my balance right now?”. Both are answered from one index of tariff documents and nightly account snapshots. Balance answers are often wrong because payments arrive all day. Which two changes fit best?",
+   "select": 2,
+   "options": [
+    "Embed the account snapshots with a larger embedding model.",
+    "Keep retrieval over the tariff documents for tariff questions.",
+    "Rebuild the whole index every hour with balances included.",
+    "Answer balance questions with a tool call to the billing system.",
+    "Raise the similarity threshold on all account snapshot results."
+   ],
+   "key": [1, 3],
+   "why": "The deciding fact: two kinds of value. Tariff wording is stable knowledge that suits retrieval. A balance is owned by the billing system and changes with every payment, so it needs a tool call.",
+   "traps": [
+    "Works for meaning, but a better embedding still returns last night's balance.",
+    null,
+    "Works partly, but an hourly copy is still behind, and it is heavy work for one number.",
+    null,
+    "Works for dropping weak matches, but it does not make a snapshot current."
+   ]
+  }
+ ]
+}

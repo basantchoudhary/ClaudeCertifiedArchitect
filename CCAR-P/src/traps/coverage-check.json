@@ -1,0 +1,133 @@
+{
+ "n": 18,
+ "slug": "coverage-check",
+ "title": "Count what came back",
+ "domain": "D1 · Solution Design &amp; Architecture",
+ "lines": ["1.4", "5.3"],
+ "glance": "In a fan-out, the dangerous failure is silent: compare results returned with units dispatched before you summarize, and pick the other safeguards by the specific failure.",
+ "story": [
+  "In a <b>fan-out</b>, one controlling agent (the <b>orchestrator</b>) splits a job into pieces and hands each piece to a helper agent (a <b>subagent</b>). Later the orchestrator gathers the results and writes one combined answer. This is called <b>synthesis</b>. The quiet danger is a subagent that times out or returns nothing. The orchestrator summarizes what it received, and the final answer looks complete while a piece of the work never happened.",
+  "The fix is a <b>coverage check</b> at synthesis: the number of results that came back must equal the number of pieces sent out. If it does not, retry the missing piece, send it somewhere else, or state the gap in the answer. A subagent failing is recoverable this way. The orchestrator failing is different, because it holds the plan, so you save its progress at <b>checkpoints</b> and resume from the last one.",
+  "Three other safeguards each answer a different failure. When two subagents disagree, you need a written rule for deciding, or a person. When someone must reconstruct what happened in one run, every call carries the same <b>trace id</b>, a run label. Before anything that cannot be undone, such as sending money or an order, a <b>human gate</b> asks a person first."
+ ],
+ "situation": "A property developer's due-diligence tool sends one subagent per site to check zoning, flood and contamination records, then an orchestrator writes a single risk report. A batch of twelve sites produced a clean report covering eleven. One subagent had timed out, and nothing in the report mentions it. What should the architect add?",
+ "options": [
+  {"id": "A", "t": "A check at synthesis that compares results returned with sites sent, then retries or flags any missing one."},
+  {"id": "B", "t": "A human approval step before the orchestrator takes any action that cannot be undone."},
+  {"id": "C", "t": "A written rule for settling disagreements between subagents, or escalation to a person."},
+  {"id": "D", "t": "Saved progress at checkpoints so the orchestrator can resume if it stops mid-run."}
+ ],
+ "worlds": [
+  {
+   "name": "As written",
+   "fact": "One subagent timed out, the orchestrator summarized the eleven results it had, and the report hides the gap.",
+   "winner": "A",
+   "why": "A dropped piece went unnoticed. Counting results against pieces sent exposes it, and the missing site can be retried or named in the report.",
+   "losers": {
+    "B": "Nothing irreversible is happening here; the problem is a missing result, not a risky action.",
+    "C": "No two subagents disagree; one simply returned nothing.",
+    "D": "The orchestrator did not fail. It finished and wrote a report, just over incomplete input."
+   }
+  },
+  {
+   "name": "Irreversible next step",
+   "fact": "All twelve results arrive, and the orchestrator is about to email non-refundable purchase offers to the sellers based on the report.",
+   "winner": "B",
+   "why": "The next action cannot be undone. A person approving before the offers go out is the safeguard that fits an irreversible step.",
+   "losers": {
+    "A": "Coverage is already complete, so a count would pass and prevent nothing.",
+    "C": "The results do not conflict, so there is nothing to settle.",
+    "D": "Checkpoints help a run resume, but they do not stop a wrong offer from being sent."
+   }
+  },
+  {
+   "name": "Conflicting verdicts",
+   "fact": "For one site, the flood subagent reports low risk while the zoning subagent reports a flood-protected zone with severe risk.",
+   "winner": "C",
+   "why": "Two valid results contradict each other. An explicit rule, such as trusting the official records, or a person to decide, settles it.",
+   "losers": {
+    "A": "Every result came back, so the count is complete; the problem is what they say.",
+    "B": "Approval would ask a person to approve a report that still contains a contradiction nobody has resolved.",
+    "D": "Both subagents and the orchestrator ran to the end, so there is no lost progress to restore."
+   }
+  },
+  {
+   "name": "Orchestrator lost its place",
+   "fact": "A deployment restarted the orchestrator after nine of twelve sites were done, and the new run began again from site one.",
+   "winner": "D",
+   "why": "The orchestrator holds the plan, so its failure is the unrecoverable kind. Checkpointed state lets the restart pick up at site ten.",
+   "losers": {
+    "A": "A count at the end does not stop the lost work or the repeated dispatches.",
+    "B": "A gate before irreversible actions does not help a run recover its position.",
+    "C": "No results disagree; the issue is lost progress."
+   }
+  }
+ ],
+ "signals": [
+  "“looked complete but” part of the work was never done",
+  "a subagent timed out or returned empty without an error",
+  "an irreversible action: money, orders, deletion, a sent message",
+  "two subagents give opposite answers",
+  "the orchestrator restarted or crashed mid-run",
+  "“we cannot tell which calls belonged to which run” (trace id)"
+ ],
+ "remember": "Before summarizing, count what came back against what was sent. Then match the other safeguards to their failure: checkpoint for orchestrator loss, a rule for conflicts, a trace id for reconstruction, a human gate for irreversible steps.",
+ "practice": [
+  {
+   "stem": "A publisher's tool sends one subagent per manuscript chapter to check citations, and an orchestrator assembles the report. Editors keep finding whole chapters unchecked in reports that looked finished. Logs show some subagents occasionally return an empty result with no error. What should the architect change?",
+   "select": 1,
+   "options": [
+    "Tell the orchestrator in its prompt to be thorough when it writes the report.",
+    "Make the orchestrator compare chapters sent with results received, then retry or flag any missing.",
+    "Give every call a shared run label so a run can be reconstructed afterwards.",
+    "Move the orchestrator to the most capable model so it notices thin results."
+   ],
+   "key": [1],
+   "why": "The deciding fact: empty results pass silently into a finished-looking report. A count at synthesis catches the missing chapters directly.",
+   "traps": [
+    "Works as a nudge, but a prompt cannot see what never arrived, and it will not hold every time.",
+    null,
+    "Works for investigating after the fact, but it does not stop the incomplete report being issued.",
+    "Works for judgment, but a missing result leaves no trace for even a stronger model to notice."
+   ]
+  },
+  {
+   "stem": "A farm cooperative's tool fans out one subagent per field to draft crop-spray orders. The orchestrator then emails the combined order to a chemical supplier, and orders cannot be cancelled once placed. A coverage check already confirms that all forty fields returned a result. What is the most important safeguard still missing?",
+   "select": 1,
+   "options": [
+    "A second coverage check run after the email has been sent.",
+    "A shared run label on every subagent call for later review.",
+    "Saved orchestrator progress so a restarted run can resume.",
+    "A person's approval before the order is emailed to the supplier."
+   ],
+   "key": [3],
+   "why": "The deciding fact: the order cannot be cancelled once placed, and coverage is already confirmed. A human gate before the irreversible step is the missing safeguard.",
+   "traps": [
+    "Works as a duplicate, but it runs after the damage and coverage is already confirmed.",
+    "Works for traceability, but it records a wrong order rather than preventing it.",
+    "Works for restarts, but nothing in the stem says the orchestrator is failing.",
+    null
+   ]
+  },
+  {
+   "stem": "A telecom's network-audit tool has one subagent per region and an orchestrator that combines the findings. A deployment restarted the orchestrator mid-run, so the whole audit began again. Engineers also cannot tell which subagent calls belonged to which run. Which two changes fit best?",
+   "select": 2,
+   "options": [
+    "Save the orchestrator's progress at checkpoints so a restart resumes.",
+    "Give each subagent a longer timeout before it is counted as failed.",
+    "Stamp every call with one shared run label so a run can be reconstructed.",
+    "Run the regions one at a time instead of in parallel.",
+    "Replace the orchestrator with a larger model that plans better."
+   ],
+   "key": [0, 2],
+   "why": "The deciding fact: the orchestrator lost its place and calls cannot be tied to a run. Checkpoints let it resume, and a shared trace id lets engineers rebuild one run.",
+   "traps": [
+    null,
+    "Works for slow subagents, but the failure here was the orchestrator restarting.",
+    null,
+    "Works for simplicity, but it does not stop a restart from losing progress and slows the audit.",
+    "Works for planning quality, but a bigger model still loses its place when the process restarts."
+   ]
+  }
+ ]
+}

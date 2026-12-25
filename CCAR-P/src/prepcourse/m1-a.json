@@ -1,0 +1,406 @@
+[
+ {
+  "n": 1,
+  "title": "The four decisions before you build",
+  "minutes": 2,
+  "screens": [
+   "Module Introduction"
+  ],
+  "guide": [
+   "1.1",
+   "1.5"
+  ],
+  "decides": "Before any design work, which of the four big decisions is in front of me right now?",
+  "plain": [
+   "Choosing a model is the smallest part of designing with Claude. Before anything is built, an architect makes four larger decisions. This module is built around them, and the whole exam domain on solution design is really these four decisions asked in different clothes.",
+   "The first decision is ownership. A customer brings you a request. Some of it is work Claude is good at, some of it is work the customer's existing software already does reliably, and some of it needs a person. Your first job is to cut the request into pieces and hand each piece to the right owner. Handing everything to Claude is the most common and most expensive early mistake.",
+   "The second decision is the shape of the work. There are three shapes. In the first, you make one call to Claude and your own code handles everything around it. In the second, you write out the steps in your own code and Claude does some of them. In the third, you give Claude a goal and some tools and let it choose its own steps. Each shape gives you something and costs you something, and the skill is naming those costs out loud.",
+   "The third decision is about blueprints. For many problems a known, good design already exists, such as one that fetches documents and then answers from them. You should name the blueprint you are committing to early, because switching halfway is expensive. The thing to watch is a design that looks up old, stored copies of facts when the answer really lives in a system that holds the live, current value.",
+   "The fourth decision is where your work touches Claude: which entry point the user sees, which model, and how you feed it information. One rule here comes before every cost or speed argument. If a customer's rules or industry regulations rule out a route, that route is out, and you do not weigh its price at all.",
+   "Treat the module as a way to recognise which decision you are looking at. Each one rewards a different move. A good habit is to read any exam scenario and first ask which of the four it is really about. The exam rewards that sorting more than it rewards memorised facts."
+  ],
+  "words": [
+   [
+    "architect",
+    "The person who turns a vague business request into a design that others can build, pay for and defend."
+   ],
+   [
+    "decomposition",
+    "Cutting a request into pieces so each piece can be given to the right owner."
+   ],
+   [
+    "pattern",
+    "The overall shape of how Claude is used: one call, a fixed set of steps, or a self-directed loop."
+   ],
+   [
+    "reference architecture",
+    "A known, proven blueprint for a common type of problem."
+   ],
+   [
+    "entry point",
+    "The thing a person or system actually uses to reach Claude."
+   ],
+   [
+    "live state",
+    "The current value held by the system of record, as opposed to a stored copy."
+   ],
+   [
+    "governance",
+    "The rules, laws and company policies that limit what you may use."
+   ]
+  ],
+  "rules": [
+   "Decide what Claude owns before you decide anything else.",
+   "Name what each pattern costs, not only what it gives.",
+   "Commit to a named blueprint early, because changing it later is expensive.",
+   "Check regulation and governance limits on a route before arguing about price or speed.",
+   "For each scenario, first name which of the four decisions it is testing."
+  ],
+  "checkpoints": [],
+  "traps": []
+ },
+ {
+  "n": 2,
+  "title": "How Claude behaves: four properties to design around",
+  "minutes": 12,
+  "screens": [
+   "How Claude Behaves"
+  ],
+  "guide": [
+   "5.2",
+   "2.4",
+   "4.4"
+  ],
+  "decides": "Which property of the model is behind this problem, and so which kind of fix fits it?",
+  "plain": [
+   "Claude is not a database and not a calculator. It is a model that has learned patterns from a huge amount of text. Four properties follow from that, and a good architect treats them like an engineer treats the strength of steel: not as faults, but as facts to build around. The same trait that makes Claude strong in one place makes it weak in another.",
+   "The first property is that it predicts the next piece of text. This makes it excellent at common language jobs such as summarising, rewording and explaining well-known ideas. It is weak when exact details matter. It can write a name, a date, a quote or a statistic that sounds right and is not. The fix is to get specific facts from a trusted source through a tool, or to ask for citations and add a second check.",
+   "The second property is what it knows. It knows common, widely written-about and long-settled topics well. It knows rare, private, disputed or fast-changing topics badly, and it says the stale answer with the same calm tone as a true one. When freshness matters, make an outside system the source of truth: search, retrieval, a tool, or a connected data server. Hand it the current facts instead of trusting what it remembers.",
+   "The third property is working memory, which is the context window. Whatever fits in the window, Claude can use. Whatever does not fit is simply not there. Two different things can go wrong, and people mix them up. A request that is already too big is turned away before any answer is written, with an error. A request that fits but whose answer runs into the ceiling is cut short, and you get a truncated answer. You avoid both by measuring your token use, loading information in stages, putting the important material first, and summarising as a long conversation grows.",
+   "The fourth property is steerability. Claude follows short, concrete, checkable instructions very well, such as a set format, a length limit or a clear role. It follows vague instructions, long chains of reasoning and exact arithmetic less well, and it may obey the words while missing the purpose. Use system prompts and structured output, send exact calculations to code, and state the goal as well as the instruction.",
+   "Each property leads to a design consequence you must carry. Answers can differ from run to run, so you need tests, because one good run proves nothing. The window is a limited budget, so what you include and in what order is a design choice. Confidence is not correctness, so a person or a check must be placed where a wrong answer would hurt. And for topics Claude knows poorly, an outside source must hold the truth."
+  ],
+  "words": [
+   [
+    "non-deterministic",
+    "Giving possibly different outputs for the same input on different runs."
+   ],
+   [
+    "context window",
+    "The fixed amount of text Claude can see at one time, measured in tokens."
+   ],
+   [
+    "token",
+    "A small chunk of text, roughly a word or part of a word, which is how length and cost are counted."
+   ],
+   [
+    "parametric knowledge",
+    "What the model absorbed in training, as opposed to facts you give it at request time."
+   ],
+   [
+    "retrieval",
+    "Fetching relevant documents or records and placing them in front of Claude before it answers."
+   ],
+   [
+    "structured output",
+    "A reply forced into a fixed shape that code can read, such as a set of named fields."
+   ],
+   [
+    "generator-verifier loop",
+    "One step produces an answer and a second step checks it."
+   ]
+  ],
+  "flow": [
+   "Next-token: exact details",
+   "Knowledge: stale or rare facts",
+   "Working memory: hard edge",
+   "Steerability: vague or exact-math tasks"
+  ],
+  "rules": [
+   "A demo that worked five times is not evidence that the behaviour is repeatable.",
+   "Specific facts, dates, figures and citations should come from a source or a tool, not from the model's memory.",
+   "Anything that must be exact, such as arithmetic or a business rule, belongs in code.",
+   "Check size before sending: oversized requests are rejected, and long answers can be cut off at the ceiling.",
+   "A fluent answer says nothing about whether it is correct, so place human or automated checks by risk."
+  ],
+  "watchout": "A team watched a demo give the same result five times and decided the system was repeatable. They shipped a money-matching pipeline with no checks around the model's output. In the second week the same statement, processed again, came out with a different category, and it was only found because an analyst happened to re-run a batch. The input had not changed. The model simply does not give guaranteed repeat answers, and the design assumed it did. The lesson is that a good demo is not proof, and the four properties are present whether or not your design admits them.",
+  "checkpoints": [],
+  "traps": [
+   "evidence-before-ship"
+  ]
+ },
+ {
+  "n": 3,
+  "title": "The platform map and the seven building blocks",
+  "minutes": 36,
+  "screens": [
+   "Platform Map & Primitives",
+   "Checkpoint: Place each piece in its layer",
+   "Platform Map & Primitives",
+   "Checkpoint: Match the primitive to the job"
+  ],
+  "guide": [
+   "3.7",
+   "7.1",
+   "1.2"
+  ],
+  "decides": "For this piece of the platform, which layer is it in, and which single job does it do?",
+  "plain": [
+   "This lesson is vocabulary, and the exam uses it to see if you can keep three things apart that people constantly blur together. The three layers are the entry point, the build-time interface and the delivery route. Every real deployment uses all three, and they are not alternatives to one another.",
+   "The entry point is what a person or program touches. Example: a bank clerk using the Claude chat app, a developer typing into Claude Code in a terminal, or a custom app your team builds. It is chosen for the user and the work. The build-time interface is how an engineer writes code that talks to Claude. Example: calling the API directly, using a software kit for a language, using the Model Context Protocol to expose tools, or using the Agent SDK. It is chosen for the engineering team. The delivery route is whose cloud the request runs on. Example: Anthropic directly, or Claude served through Amazon Bedrock, Google Vertex AI or Microsoft Foundry. It is chosen for the customer's cloud contracts and compliance needs.",
+   "The common error is saying it is all Claude, so the layer does not matter. The same model sits underneath, but the wrapper decides who can use it and how. A proposal that put a developer terminal tool in front of branch staff is the typical story. Name the user first, then pick the entry point.",
+   "Next come seven building blocks, called primitives, and each is best learned as one job. Tools let the model act or fetch something by calling a function in your code. The Model Context Protocol, called MCP, is a standard way to publish a set of tools so many different Claude apps can reach them. Subagents take a scoped piece of work into a separate context, so it runs in isolation or at the same time as other work. Hooks are ordinary code that fires on a set event to enforce a rule the model cannot skip, which is why their one-word job is guarantee. Skills package a repeatable procedure, with instructions and optional scripts, into a versioned unit you can reuse. Agent teams are several agents working as peers, each owning a part of the goal. Dynamic workflows build the steps at run time instead of fixing them ahead of time.",
+   "These parts make up every pattern in the next lessons. A workflow is steps wired in your code, often using tools. An agent is the model choosing its own order of tool calls. A multi-agent system is an orchestrator giving work to subagents. When someone says we will use an agent, ask which of these they mean, because five people in a room will hear five different things.",
+   "The discipline is to use the fewest, lightest parts that meet the need. Each extra primitive is another thing to build, watch and govern, and a team of agents is a heavy answer to a job one tool call can do."
+  ],
+  "words": [
+   [
+    "entry point",
+    "The product or wrapper a person or system uses to reach Claude, such as the chat app or Claude Code."
+   ],
+   [
+    "build-time interface",
+    "What an engineer codes against, such as the API, an SDK, MCP or the Agent SDK."
+   ],
+   [
+    "delivery route",
+    "The cloud or provider through which the request travels and is processed."
+   ],
+   [
+    "primitive",
+    "One of the small building blocks, such as a tool or a hook, that patterns are assembled from."
+   ],
+   [
+    "MCP",
+    "A common protocol for offering tools and data to many Claude clients."
+   ],
+   [
+    "hook",
+    "Plain code that runs automatically on a defined event and cannot be skipped by the model."
+   ],
+   [
+    "skill",
+    "A packaged, versioned set of instructions and scripts for a procedure you repeat."
+   ]
+  ],
+  "flow": [
+   "Entry point: who uses it",
+   "Build-time interface: how code talks to it",
+   "Delivery route: whose cloud runs it"
+  ],
+  "rules": [
+   "Entry point, build-time interface and delivery route are three separate decisions with three separate stakeholders.",
+   "Choose the entry point after you have named the user, not before.",
+   "Governance or regulated-industry limits can rule out a delivery route before any other trade-off.",
+   "Learn each primitive as one job: act, connect, isolate, guarantee, package, coordinate, compose.",
+   "If a rule must never be skipped, think hook, not prompt.",
+   "Use the fewest primitives that meet the need."
+  ],
+  "watchout": "A proposal for a retail bank's branch workflow chose a developer terminal tool as the front door for non-technical branch staff, on the grounds that it is all Claude underneath. The model was indeed the same, but that tool was built for engineers working in a terminal, not for people following a branch process. Treating the three layers as one idea hid an error that should have ruled the choice out at once. The lesson is to pick the entry point from who will use it, and keep the other two layers as separate decisions.",
+  "checkpoints": [
+   {
+    "name": "Place each piece in its layer",
+    "asks": "You drag eight named platform pieces into one of three bins: entry points, build-time interfaces and delivery routes.",
+    "how": "Ask one question of each piece. Is it something a person opens and uses, something a programmer writes code against, or a place where traffic is hosted? Names of apps and tools a human sits in front of point to entry point. Words like API, kit, protocol or SDK point to build-time. Names of cloud providers that serve Claude point to delivery route. The tricky ones are the pieces that sound like products but are really code layers.",
+    "answer": "The chat apps on web, mobile and desktop, and the terminal coding tool, are entry points. The direct API, the language SDKs, MCP and the Agent SDK are build-time interfaces. The three cloud platforms that serve Claude are delivery routes. A fresh test: a hospital dashboard staff log into is an entry point, a library its developers import is build-time, and the cloud region it runs in is the route.",
+    "trap": "Putting MCP or the Agent SDK among entry points because they feel like Claude products. People do not sit in front of them. Engineers code against them."
+   },
+   {
+    "name": "Match the primitive to the job",
+    "asks": "Three sets of matches: each of four model properties to its design consequence, each of three platform pieces to its layer, and each of four primitives to a one-word job.",
+    "how": "For the property set, ask what the property forces you to build. Repeat-ability problems need tests, missing or stale knowledge needs retrieval or tools, a fixed budget of text needs a context plan, and fluent-but-wrong needs a human check. For the layer set, use the three-question test above. For the primitive set, read the job word literally: act, isolate, guarantee, package. Guarantee is the clue for code that cannot be skipped.",
+    "answer": "Non-repeatable output leads to evaluation. Weak knowledge leads to retrieval and tools. A finite window leads to context strategy. Confidence without correctness leads to placing human checks. The terminal coding tool is an entry point, MCP is build-time, and the Bedrock-type service is a delivery route. Tools act, subagents isolate or run in parallel, hooks guarantee and skills package a procedure.",
+    "trap": "Pairing hooks with act because they run code, or tools with guarantee because they are reliable. A tool is something the model chooses to call. A hook fires whether the model likes it or not."
+   }
+  ],
+  "traps": [
+   "layer-before-product",
+   "lightest-protocol"
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Decomposition: who should own each piece",
+  "minutes": 21,
+  "screens": [
+   "Decomposition",
+   "Watch Out: When the deterministic check quietly drifted",
+   "Checkpoint: Sort the capabilities",
+   "Checkpoint: Decompose the request"
+  ],
+  "guide": [
+   "1.5",
+   "1.1",
+   "5.3"
+  ],
+  "decides": "For each piece of the request, who should own it: Claude, an existing system or a person?",
+  "plain": [
+   "When a customer brings you a request, the first move is to cut it into small steps and give each step an owner. There are only three owners. Claude owns work that is about understanding or producing language: reading, summarising, planning, drafting. Existing systems own anything the customer has already paid to make reliable: the database of record, the rules table, the policy engine, the stock service. Humans own judgment, exceptions, approvals and any moment where being right matters more than being fast.",
+   "The big shift is the question you ask. The weak question is where can Claude help. The answer is almost everywhere, and that is how teams end up paying a model to do what a table lookup does for a fraction of the cost. The strong question is where do the four properties argue for Claude over a system that already does this right. If a reliable system exists, it wins unless the model clearly adds something that system cannot.",
+   "For each step, test it against the four properties from lesson two. Does it need an exact figure, a current fact, a precise rule or a calculation? Then it belongs to a system, and Claude may at most call that system through a tool. Is it free text that needs reading, or a message that needs drafting? That is Claude's ground. Does a wrong call cost real money, cannot be undone, or someone must answer for it? Then a person decides, and Claude at most prepares the case.",
+   "Three questions help you place a step: can a wrong call be reversed, how much does a wrong call cost, and who must answer for it. Low stakes and reversible leans toward Claude. High stakes and irreversible leans toward a person. The middle is shared work, where Claude drafts and a person approves.",
+   "Many steps must be split. Take sending a notice. Writing the notice is language work for Claude. Sending it is the job of the mail system. Approving it, if the amount is large, is for a person. Do not accept a step as one unit when it hides two or three owners.",
+   "A rule that must be right every time belongs in code. Claude is right most of the time, and the missing fraction is exactly where audits and complaints live. In the story below, a clean-looking simplification moved a threshold rule into the prompt. It worked in the demo and in early tests, because the demo cases were clean. The cases that went wrong were the messy ones, and nothing in normal monitoring noticed. A rule the business is counting on must be written as code, tested and owned. If you leave it to the model, nobody tests it, because everyone assumes the model will just handle it."
+  ],
+  "words": [
+   [
+    "delegation map",
+    "The list showing, for every piece of the request, who owns it."
+   ],
+   [
+    "system of record",
+    "The one system whose data is the official, current truth, such as the customer database."
+   ],
+   [
+    "deterministic",
+    "Always giving the same result for the same input, as a coded rule does."
+   ],
+   [
+    "probabilistic",
+    "Right most of the time but not guaranteed every time, like a model."
+   ],
+   [
+    "reversibility",
+    "Whether a wrong decision can be undone afterwards."
+   ],
+   [
+    "accountability",
+    "Who has to answer for a decision when it is questioned."
+   ],
+   [
+    "rules engine",
+    "Software that applies fixed business rules to give a repeatable answer."
+   ]
+  ],
+  "flow": [
+   "Split the request into steps",
+   "Test each step against the four properties",
+   "Check stakes, reversibility, accountability",
+   "Assign Claude, system or person",
+   "Split any step with two owners"
+  ],
+  "rules": [
+   "Ask where the four properties argue for Claude over a system that already does it right, not where Claude can help.",
+   "Anything that holds live or authoritative data comes from the system that holds it.",
+   "A rule that must be right every time belongs in code, with tests.",
+   "High stakes or irreversible actions get a human gate, and Claude only prepares the case.",
+   "Split steps that mix drafting, sending and approving, because each has a different owner.",
+   "Over-assigning to Claude is the costly early mistake."
+  ],
+  "watchout": "A partner already had a simple database check that sent any claim above a set amount to a senior reviewer. The architect suggested letting the model read the amount and decide, to keep the design in one step, and the partner agreed. Three months later an audit found 41 of 14,000 claims had been sent to the wrong place. They all had amounts written loosely inside a sentence, such as about five thousand, which the model treated as an estimate rather than as the trigger. No tests had been written for the routing and normal monitoring could not see decisions made inside a single model call. The lesson is that a rule needing to be right every time was moved to a system that is right most of the time, and the fix is to put the rule back in code.",
+  "checkpoints": [
+   {
+    "name": "Sort the capabilities",
+    "asks": "A list of eight jobs for a field-service assistant must each be dropped into one of three bins: Claude, existing systems or human.",
+    "how": "Read the verb and the noun in each job. Verbs like summarise, draft, extract from a photo, or explain suggest language or vision work. The words current, level, balance, covers, or this serial number suggest a lookup in a system that holds live data. The word calculate with figures suggests code. Words like approve above a sum, or decide whether to escalate a safety incident, suggest a person because stakes and accountability are high. The real question for every line is: would a reliable system or a person do this better than a model that is right most of the time?",
+    "answer": "Summarising notes, extracting a number from a photo and drafting an email go to Claude. A live stock check, a warranty lookup by serial number and a sum of billable hours go to existing systems, because they need exact or current data. Approving a large refund and deciding on a safety escalation go to a human. A fresh test: reading a patient's free-text complaint is Claude, checking whether a bed is free is a system, and approving a discharge is a person.",
+    "trap": "Giving the arithmetic or the warranty check to Claude because it can seem to do them. It can, most of the time, and that is the problem. The other trap is giving the safety call to Claude because it looks like reading and judging."
+   },
+   {
+    "name": "Decompose the request",
+    "asks": "A brief about shipping exceptions lists five steps. You choose an owner for each: read a free-text note, decide refund eligibility under a policy, look up a customer's tier, draft a notice, and issue the refund.",
+    "how": "Go step by step and ask what kind of thing it is. Free text to be understood: Claude. A rule stated in the customer's own published policy: the rule belongs in the policy system or code, even though it is written in words. A lookup of a stored fact: a system. A message to write: Claude. An action that moves money: the payment system, with a human approval above a threshold. The phrase published policy is the clue that a rule already exists and need not be guessed by the model.",
+    "answer": "Claude reads the note and drafts the notice. The existing systems look up the tier, apply the eligibility rules, which Claude can feed with the facts it read, and issue the refund. A person steps in on exceptions and on large amounts. The model prepares and the systems decide and act. In a fresh case, a travel firm would let Claude read an email, a rules table decide the rebooking fee, and a person approve anything above a limit.",
+    "trap": "Letting Claude decide eligibility because the policy is written in sentences. A rule written in sentences is still a rule. The second trap is letting Claude issue the refund directly, which mixes drafting with an irreversible money movement."
+   }
+  ],
+  "traps": [
+   "prompt-vs-code",
+   "least-autonomy",
+   "remove-not-watch"
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Choosing the pattern, and designing multi-agent systems",
+  "minutes": 35,
+  "screens": [
+   "Pattern Selection",
+   "Watch Out: When the team wanted flexibility and got non-determinism",
+   "Pattern Selection: Multi-agent systems and orchestration",
+   "Watch Out: When fan-out hid a dropped unit",
+   "Checkpoint: Critique the orchestration design"
+  ],
+  "guide": [
+   "1.3",
+   "1.4",
+   "3.3",
+   "5.3"
+  ],
+  "decides": "Is this work a single call, a workflow with fixed steps, or an agent, and if many agents are used, where can it fail without anyone noticing?",
+  "plain": [
+   "Once the pieces are owned, you choose the shape of Claude's part. There are three. An augmented call is a single request to Claude, perhaps with a tool or retrieved documents attached, doing one bounded job in one pass. A workflow is a set of named steps whose order you write in your own code, and Claude does some of them. An agent is Claude given a goal and tools that picks its own order of steps. The difference that matters is where the control flow lives. In a workflow it lives in your code, where you can log and test it. In an agent it lives in the model, and no written path exists to inspect.",
+   "Workflows come in four shapes. Chaining runs steps one after another, each using the last one's output, such as extract, then classify, then summarise. Routing uses a classifier to send each input down a different path depending on its kind. Parallelization runs independent pieces at the same time and combines the results, such as reviewing many separate documents. Evaluator-optimizer makes a draft, has a second call judge it against a standard, and repeats until it passes or hits a retry limit; it suits work where quality can be checked.",
+   "To choose, walk through five factors in order. Predictability: can you list the steps ahead of time? Error cost: what does a wrong answer cost? Observability: can your operations team see and reconstruct what happened? Latency: what deadline does the user have? Cost: what will the tokens add up to at your volume? The first factor that rules a pattern out decides it. If you can write the steps in code, pick a workflow. Pick an agent only when the path truly cannot be listed in advance, and the cost of a surprising result is acceptable and recoverable. Agents also need narrow tools, step budgets, permissions and stopping rules.",
+   "When Claude is not reliable enough, try prompting before fine-tuning. First improve the prompt. Then add tools or retrieval. Then try a stronger pattern such as evaluator-optimizer. Only after that consider fine-tuning, which fits very high volume, tight latency or a stubborn format problem, and which is not broadly available, so confirm options with Anthropic before promising it. Also decide how to package the capability: a prompt alone, direct tool use, or a Skill when the same procedure is reused and must be versioned.",
+   "Some work is too big for one agent's context. Then an orchestrator owns the goal, splits the work, hands pieces to subagents, and combines their results. It does not do the pieces itself. The common shape is fan-out: split a large job into independent units, give each to a subagent, run them at the same time, and merge. You must design how the work is split, how each result is shaped so it can be combined, and what happens when results disagree.",
+   "The key question is where each failure can be recovered. A failed subagent is usually recoverable, because the orchestrator can retry, reroute or record the gap. A failed orchestrator usually is not, because it holds the goal and the combined state, so protect and checkpoint it. Put a human gate before any irreversible or high-stakes action, and sample the low-risk ones instead. The most dangerous failure is silent: a unit never comes back, and the summary is written anyway, fluent and complete-looking. Always compare the number of results with the number of units sent. Finally, carry one shared trace identifier through every agent so a run can be reconstructed."
+  ],
+  "words": [
+   [
+    "augmented call",
+    "One model request, possibly with tools or retrieved data, doing one bounded job."
+   ],
+   [
+    "workflow",
+    "A set of steps whose order is written in your own code."
+   ],
+   [
+    "agent",
+    "A model that chooses its own sequence of steps and tool calls to reach a goal."
+   ],
+   [
+    "orchestrator",
+    "The agent that owns the overall goal, splits it up and combines the answers."
+   ],
+   [
+    "subagent",
+    "A helper that handles one scoped piece in its own context and returns a result."
+   ],
+   [
+    "fan-out",
+    "Splitting a large job into independent units sent to many subagents at once."
+   ],
+   [
+    "idempotent",
+    "Safe to run twice, because repeating it gives the same outcome and causes no extra harm."
+   ],
+   [
+    "human gate",
+    "A point where execution pauses for a person to approve before an action goes ahead."
+   ]
+  ],
+  "flow": [
+   "Orchestrator splits the job",
+   "Subagents handle units in parallel",
+   "Validate each result and retry gaps",
+   "Count results against units sent",
+   "Gate irreversible actions for a person",
+   "Synthesize one answer"
+  ],
+  "rules": [
+   "If you can write the steps in code, choose a workflow, not an agent.",
+   "Use an agent only when the path cannot be listed in advance and a surprising result is recoverable.",
+   "Start with the simplest pattern, and move up only when measurement shows it falling short.",
+   "Try prompt work, then tools or retrieval, then evaluator-optimizer, and only then fine-tuning.",
+   "A failed subagent is recoverable, a failed orchestrator usually is not, so checkpoint the orchestrator.",
+   "Results returned must equal units dispatched, or the run must flag the gap.",
+   "Place a human gate before irreversible actions, and propagate one trace identifier through every agent."
+  ],
+  "watchout": "A team chose an agent for a system because they did not want to limit it too early. Two months in they had added so many guard tools that they had rebuilt a fixed workflow inside the agent loop, without its logging. An auditor then asked which step approved a payment, and all they could point to was a model turn. They also found the model version had changed two weeks earlier with no re-check, which is a separate version-governance problem that any pattern would have suffered. When they studied their traces, the real paths fitted just four shapes, so a router with four chains would have done the job. The lesson is that an agent is not a safe default. Choose it only when the steps cannot be known, and pin and re-test model versions whatever the pattern.",
+  "checkpoints": [
+   {
+    "name": "Critique the orchestration design",
+    "asks": "A drawn design shows an orchestrator splitting a document-sorting job among subagents, with six boxes. You pick the three boxes that have a control or failure-boundary defect.",
+    "how": "Do not look for the boxes that sound big. Look for words that say something crosses a boundary with nobody watching. Three cues matter. First, the words irreversible and no human gate: a permanent action taken automatically. Second, the words no retry or no gap flag: a failure that can happen with nothing set up to catch it. Third, a combining step that only sums what it received, with no mention of checking the count against what was sent. Boxes that describe normal work, such as splitting the job or running in parallel, are fine. A box that says a shared trace identifier is passed along describes a good practice, so it is the opposite of a defect.",
+    "answer": "The three defects are the automatic permanent action with no human gate, the missing retry or gap flag on a failed subagent, and the synthesis step that sums returned verdicts without reconciling the count against units dispatched. The decomposition box, the parallel subagent box and the shared trace identifier box are sound. A fresh case: a system that auto-deletes flagged photos, ignores a worker that timed out, and reports a total of whatever came back has the same three flaws.",
+    "trap": "Picking the shared trace box because the word trace sounds like a risk, or skipping the synthesis box because summing results looks harmless. The course feedback hints that missing the synthesis count is the easy one to miss, since it hides inside a normal-looking step."
+   }
+  ],
+  "traps": [
+   "least-autonomy",
+   "coverage-check",
+   "review-by-risk"
+  ]
+ }
+]
