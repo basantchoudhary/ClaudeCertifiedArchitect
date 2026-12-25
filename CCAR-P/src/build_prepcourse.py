@@ -114,7 +114,7 @@ def build_module(traps: dict) -> None:
     body = "\n".join(lesson_html(L, traps) for L in lessons)
     page = head("CCA-P prep course, Module 1 explained plainly",
                 "Anthropic's CCA-P prep course Module 1 (Claude Platform and Solution Design) explained in plain words: what each lesson decides, the checkpoints decoded, and linked exam traps.",
-                "Prep-Course/Module-1/", 3) + f"""  <div class="crumbs"><a href="../../">CCA-P start here</a> · <a href="../">Prep course companion</a> · Module 1</div>
+                "Prep-Course/Module-1/", 2) + f"""  <div class="crumbs"><a href="../../">CCA-P start here</a> · <a href="../">Prep course companion</a> · Module 1</div>
   <h1>Module 1: Claude Platform &amp; Solution Design, in plain words</h1>
   <p class="lede">A companion to Anthropic's partner prep course for the Claude Certified Architect – Professional exam. The course is dense and its checkpoint screens are terse, so this page says, lesson by lesson, <b>what decision is being asked</b>, which words carry the clue, and the rule to carry into the exam.</p>
   <p><span class="chip butter">{len(lessons)} lessons</span><span class="chip peri">{mins} course minutes</span><span class="chip mint">{len(all_slugs)} linked exam traps</span></p>
@@ -146,7 +146,7 @@ def build_hub() -> None:
         f'<tr><td>{"<a href=" + chr(34) + href + chr(34) + "><b>" + t + "</b></a>" if ok else t}</td><td>{d}</td><td>{"Live" if ok else "Planned"}</td></tr>'
         for href, t, d, ok in mods)
     page = head("CCA-P prep course companion", "Plain-words companion to Anthropic's CCA-P prep course, module by module, with exam traps and a RAG study page.",
-                "Prep-Course/", 2) + f"""  <div class="crumbs"><a href="../">CCA-P start here</a> · Prep course companion</div>
+                "Prep-Course/", 1) + f"""  <div class="crumbs"><a href="../">CCA-P start here</a> · Prep course companion</div>
   <h1>Prep course companion</h1>
   <p class="lede">Anthropic's partner course for the Claude Certified Architect – Professional exam is one module at a time. For each module this section gives a plain-words explanation of every lesson, the checkpoint screens decoded, and links into the exam trap gym.</p>
   <div class="tablewrap"><table><tr><th>Module</th><th>What it covers</th><th>Status</th></tr>{rows}</table></div>
