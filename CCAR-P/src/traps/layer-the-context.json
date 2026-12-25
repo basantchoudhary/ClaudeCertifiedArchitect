@@ -1,0 +1,120 @@
+{
+ "n": 28,
+ "slug": "layer-the-context",
+ "title": "Choose the context strategy for each phase",
+ "domain": "D2 · Models, Prompting &amp; Context",
+ "lines": ["2.4", "3.8"],
+ "glance": "Putting everything in one prompt, carrying forward only what is needed, retrieving on demand and compacting old context each fit a different moment, and real systems layer them.",
+ "story": [
+  "A <b>context strategy</b> is the plan for what goes into the model's view on each call. There are four common plans. <b>Monolithic</b> means everything goes into one prompt. <b>Progressive</b> means each step carries forward only what the next step needs. <b>Retrieval</b> means fetching a small slice of a larger store at the moment of the question. <b>Compaction</b> means summarising what has piled up so the session can keep going.",
+  "Each plan breaks in its own way. One big prompt is simple and its stable start can be cached, but in a long conversation it keeps growing, cost and delay rise with its length, and the model's attention can slip long before the hard limit. Progressive carrying forward suits step-by-step work, but it loses an early detail that later turns out to matter. Retrieval suits a store that is large or changes often, but it struggles when the answer needs many documents read together, or when a chunk cuts a table in half. Compaction suits a session near its limit, but a summary can drop an exact name, number or earlier decision, and you cannot un-summarise.",
+  "Real systems <b>layer</b> them. A long coding or migration agent might keep a small, stable, cached start, keep the last few steps in full, fetch a file only when it needs one it did not load, and compact the early exploration once it fills the space, while pinning exact names and decisions. Note that picking a strategy is a different decision from picking a window size."
+ ],
+ "situation": "A team is building an assistant for a regional hospital's procurement staff. Different parts of the product behave differently, and the architect must choose one context strategy for the part being discussed. The deciding fact is the shape of the work in that part: how big it is, how it grows, and what later steps depend on. Which strategy fits?",
+ "options": [
+  {"id": "A", "t": "Put the instructions and all the source material into one prompt."},
+  {"id": "B", "t": "Carry forward from each step only what the next step needs."},
+  {"id": "C", "t": "Fetch the relevant slice from the store at the time of each question."},
+  {"id": "D", "t": "Summarise the older part of the session once it nears the limit."}
+ ],
+ "worlds": [
+  {"name": "A bounded one-shot task", "fact": "Each run turns one supplier contract of about ten pages into a fixed-format summary, using the same instructions every time. Nothing builds up between runs.",
+   "winner": "A",
+   "why": "The task is bounded and predictable in size. One prompt with the stable instructions first is simple, and that stable start can be cached across runs.",
+   "losers": {
+    "B": "There are no later steps that depend on earlier ones, so there is nothing to carry forward.",
+    "C": "The whole contract fits easily; slicing it risks missing a clause that the summary needs.",
+    "D": "Nothing accumulates, so there is nothing to summarise."
+   }},
+  {"name": "A staged workflow", "fact": "A purchase request moves through five stages: intake, budget check, supplier match, approval wording and filing. Each stage needs only the previous stage's output.",
+   "winner": "B",
+   "why": "Each step needs a small, known part of what came before. Passing only that part forward keeps every call short and focused.",
+   "losers": {
+    "A": "Putting every stage's material into every call grows the input and cost with no benefit.",
+    "C": "The needed facts come from the previous stage, not from a large store to search.",
+    "D": "Summarising is unnecessary while each stage hands over a small, exact result."
+   }},
+  {"name": "A big, changing catalogue", "fact": "Staff ask about 60,000 product listings and price lists that are updated daily, and answers must point to the listing used.",
+   "winner": "C",
+   "why": "The store is too large for a prompt and changes faster than a prompt could be rebuilt. Fetching the slice at question time keeps answers current and citable.",
+   "losers": {
+    "A": "Sixty thousand listings do not fit, and a copy in the prompt would be out of date by tomorrow.",
+    "B": "Nothing here is a chain of steps; each question needs a different part of the catalogue.",
+    "D": "A summary of the catalogue would lose the exact listings that citations point to."
+   }},
+  {"name": "A long working session", "fact": "A buyer works with the assistant for hours on one tender. Early exploration of documents has filled most of the window, but the buyer still needs the main conclusions to continue.",
+   "winner": "D",
+   "why": "The session is near its limit and the old exploration is mostly spent. A summary frees space while keeping the conclusions, provided exact names and decisions are kept.",
+   "losers": {
+    "A": "Reloading everything each time would overflow the window or make every call slow and costly.",
+    "B": "The later work still depends on conclusions from many earlier steps, so dropping them outright loses coherence.",
+    "C": "The earlier reasoning is not a document in a store; there is nothing to fetch it back from."
+   }}
+ ],
+ "signals": [
+  "“same instructions every run”, “fixed-size input” (one prompt)",
+  "“each step only needs the previous step's result”",
+  "“too large to fit”, “updated daily”, “must cite the source” (retrieval)",
+  "“session has been running for hours” or “nearing the limit” (compaction)",
+  "a summary that “lost the exact name, number or earlier decision”"
+ ],
+ "remember": "Pick the strategy by how the work grows: bounded work fits one prompt, steps carry forward, big or changing stores are retrieved, and long sessions are compacted. Most real systems use several, and pin exact identifiers and decisions so a summary never drops them.",
+ "practice": [
+  {
+   "stem": "A coding agent is migrating a company's billing database over several hours. After compaction, its later steps start referring to “the customer table” and “the new schema”, and two steps then edit the wrong table. The earlier summary said only that “several tables were renamed”. What should the architect change?",
+   "select": 1,
+   "options": [
+    "Replace compaction with a single prompt that reloads the whole session history on every step.",
+    "Keep compaction, but store exact table names and decisions in a pinned record that the summary never replaces.",
+    "Switch to retrieval over the session history, fetching earlier steps whenever the agent seems unsure.",
+    "Compact more often, so each summary covers a shorter stretch and stays more detailed."
+   ],
+   "key": [1],
+   "why": "The deciding fact: the summary dropped exact identifiers. Compaction still frees space, so keep it and pin names and decisions outside what gets summarised.",
+   "traps": [
+    "Works for short sessions, but hours of history will overflow or slow every call.",
+    null,
+    "Works in part, but the agent would not know when it needs a name it has forgotten.",
+    "Works to shrink each loss, but any summary can still drop an exact name."
+   ]
+  },
+  {
+   "stem": "A marine-insurance broker runs a nightly job that translates a 15-page policy schedule into plain English, using the same house style guide and the same output format for every schedule. Each run is independent and fits comfortably in the window. Which context strategy should the architect choose?",
+   "select": 1,
+   "options": [
+    "Retrieval over the schedule, so only the most relevant paragraphs reach the model.",
+    "Compaction of the style guide, so it takes up less room on each run.",
+    "Progressive carrying forward of each paragraph's output into the next paragraph's call.",
+    "One prompt holding the style guide first, then the whole schedule."
+   ],
+   "key": [3],
+   "why": "The deciding fact: bounded, same-shaped, independent runs. One prompt with the stable style guide first is simplest, and that start can be cached.",
+   "traps": [
+    "Works for large stores, but slicing a 15-page document risks missing context the translation needs.",
+    "Works for sessions near their limit, but here nothing has built up and the guide must stay exact.",
+    "Works for dependent steps, but the paragraphs are not a chain and carrying output only adds noise.",
+    null
+   ]
+  },
+  {
+   "stem": "A radio-astronomy team's data-reduction agent runs for hours. Early exploration of forty files has filled much of the window. The agent sometimes needs a calibration file it never loaded, and it must keep the exact file names and the choices it made. Which two designs fit best?",
+   "select": 2,
+   "options": [
+    "Compact the early exploration, keeping exact file names and decisions in the summary.",
+    "Reload all forty files into the prompt at the start of every step.",
+    "Move to the largest window available and keep everything uncompacted.",
+    "Let the agent fetch a calibration file only at the moment it needs one.",
+    "Drop everything except the latest step, so the window stays small."
+   ],
+   "key": [0, 3],
+   "why": "The deciding facts: spent exploration fills the space, and some files are needed only occasionally. Compaction with pinned details frees room, and just-in-time fetching covers files not loaded.",
+   "traps": [
+    null,
+    "Works for a short task, but forty files on every step is slow, costly and crowds out the work.",
+    "Works to delay the problem, but cost and attention still degrade as the window fills.",
+    null,
+    "Works for independent steps, but this work depends on earlier choices that would be lost."
+   ]
+  }
+ ]
+}

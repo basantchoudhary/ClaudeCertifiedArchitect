@@ -76,6 +76,10 @@ def trap_links(slugs: list[str], traps: dict, prefix: str) -> str:
 
 
 def lesson_html(L: dict, traps: dict) -> str:
+    extra = ""
+    if L["n"] == 8:
+        L["traps"] = list(dict.fromkeys(L.get("traps", []) + ["layer-the-context", "budget-the-peak", "who-holds-it"]))
+        extra = '<div class="box mint"><a href="Model-Context-Map/"><b>Mind map and four worked examples for this lesson</b></a>: model tier, window size, context strategy and the change gate, as one map.</div>'
     plain = "".join(f"<p>{p}</p>" for p in L["plain"])
     words = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in L["words"])
     rules = "".join(f"<li>{r}</li>" for r in L["rules"])
@@ -99,6 +103,7 @@ def lesson_html(L: dict, traps: dict) -> str:
 {watch}
 {('<h3>The checkpoints, decoded</h3>' + cps) if cps else ''}
 <div class="box butter"><b>Rules to carry:</b><ul class="know">{rules}</ul></div>
+{extra}
 {trap_links(L.get('traps'), traps, '../../')}
 </section>"""
 
@@ -231,8 +236,8 @@ MAPCSS = """
 """
 
 
-def build_design_map(traps: dict) -> None:
-    f = HERE / "rag" / "design-map.json"
+def build_map(traps: dict, jsonname: str, outrel: str, depth: int, crumbs: str, related: list, desc: str, closing: str) -> None:
+    f = HERE / "rag" / jsonname
     d = json.loads(f.read_text())
     prem = "".join(f"<p>{p}</p>" for p in d["premise"])
     cols = ""
@@ -247,8 +252,7 @@ def build_design_map(traps: dict) -> None:
         blks = "".join(f'<div class="blk"><div class="lb">{b["label"]}</div><div>{b["text"]}</div><div class="nt">{b["note"]}</div></div>' for b in e["blocks"])
         exs += f'<div class="ex"><h3>{e["title"]}</h3><p>{e["intro"]}</p><div class="doc">{e["doc"]}</div>{blks}<div class="les"><b>So:</b> {e["lesson"]}</div></div>'
     tpl = "".join(f"<li>{t}</li>" for t in d["template"])
-    page = head(d["title"], "A mind map and four worked examples for designing a RAG pipeline over contracts, handbooks and write-ups: chunk by the document, index by the question.",
-                "RAG/Design-Exercise/", 2).replace("</style>", MAPCSS + "</style>") + f"""  <div class="crumbs"><a href="../../">CCA-P start here</a> · <a href="../">RAG</a> · Design exercise</div>
+    page = head(d["title"], desc, outrel + "/", depth).replace("</style>", MAPCSS + "</style>") + f"""  <div class="crumbs">{crumbs}</div>
   <h1>{d['title']}</h1>
   <p class="lede">{d['lede']}</p>
   <h2>The idea first</h2>{prem}
@@ -259,16 +263,16 @@ def build_design_map(traps: dict) -> None:
   <h2>If one fact changed</h2>{table(d['flip'])}
   <h2>How to write the answer in the exam</h2><ol>{tpl}</ol>
   <div class="box butter"><b>Rule to remember:</b> {d['rule']}</div>
-  <p>Related traps: {' · '.join(f'<a href="../../Trap-Gym/{s}/">{traps[s]["n"]}. {traps[s]["title"]}</a>' for s in ["chunk-by-structure", "retrieval-fit"] if s in traps)}</p>
-  <p style="margin-top:3em">Explanations and examples ours, in plain words. Exercise idea from Anthropic's partner prep course. · <a href="../">RAG for the architect</a> · <a href="../../">CCA-P start here</a></p>
+  <p>Related traps: {' · '.join(f'<a href="{"../" * depth}Trap-Gym/{t}/">{traps[t]["n"]}. {traps[t]["title"]}</a>' for t in related if t in traps)}</p>
+  <p style="margin-top:3em">{closing}</p>
 </main>
 </body>
 </html>
 """
-    out = ROOT / "RAG" / "Design-Exercise"
+    out = ROOT / outrel
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page)
-    print("Design-Exercise built")
+    print(outrel, "built")
 
 
 def main() -> None:
@@ -279,7 +283,16 @@ def main() -> None:
     build_module(traps)
     build_hub()
     build_rag(traps)
-    build_design_map(traps)
+    build_map(traps, "design-map.json", "RAG/Design-Exercise", 2,
+              '<a href="../../">CCA-P start here</a> · <a href="../">RAG</a> · Design exercise',
+              ["chunk-by-structure", "retrieval-fit"],
+              "A mind map and four worked examples for designing a RAG pipeline over contracts, handbooks and write-ups: chunk by the document, index by the question.",
+              "Explanations and examples ours, in plain words. Exercise idea from Anthropic's partner prep course. · <a href=\"../\">RAG for the architect</a> · <a href=\"../../\">CCA-P start here</a>")
+    build_map(traps, "model-context-map.json", "Prep-Course/Module-1/Model-Context-Map", 3,
+              '<a href="../../../">CCA-P start here</a> · <a href="../../">Prep course companion</a> · <a href="../">Module 1</a> · Model and context map',
+              ["threshold-before-data", "layer-the-context", "budget-the-peak", "who-holds-it", "bigger-is-not-better", "technique-lightest"],
+              "A mind map and four worked examples for choosing a model tier, sizing the context window, picking a context strategy and gating a model change.",
+              "Explanations and examples ours, in plain words. Topic from Anthropic's partner prep course, Module 1. · <a href=\"../\">Module 1 explained</a> · <a href=\"../../../\">CCA-P start here</a>")
 
 
 if __name__ == "__main__":

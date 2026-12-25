@@ -1,0 +1,120 @@
+{
+ "n": 29,
+ "slug": "budget-the-peak",
+ "title": "Size for the busiest conversation, not the window",
+ "domain": "D2 · Models, Prompting &amp; Context",
+ "lines": ["2.4", "4.5", "3.3"],
+ "glance": "The window is a hard ceiling, not a target: measure real token counts, budget for the busiest realistic conversation plus the reply, and do not guess from characters or hope a bigger window helps.",
+ "story": [
+  "The <b>context window</b> is the most text, counted in <b>tokens</b> (small chunks of text), that the model can handle in one call. Everything counts toward it: the system prompt, the whole history, retrieved documents, tool results and the model's own reply. It is a hard ceiling. Treat it as the limit you must stay under, not the amount you should aim to fill.",
+  "Size for the <b>busiest realistic conversation</b>, not the average one. Add the system prompt, the longest history you expect, the retrieved material, some room for the reply, and a growth margin. Then <b>measure</b> instead of guessing. Every response reports its real token counts in a usage field, and a token-counting feature lets you check a request before you send it. Characters per token changes with the model generation, the tokenizer and the language, so a character-count estimate can be well off, especially in a new language.",
+  "Two different failures happen at the edge. A request that is too big is rejected before any answer is produced, with an invalid-request error for too many tokens or a request-too-large error for too many bytes. A request that fits but leaves too little room for the reply runs into the ceiling and stops early, with a context-window-exceeded stop reason and a cut-off answer. There is also silent growth: a chat that begins small can carry many times more tokens by turn 30, so each call costs more with no warning until the bill arrives."
+ ],
+ "situation": "A language-learning company runs a tutoring chat on Claude. Each turn resends the whole conversation, plus a fixed lesson prompt and any retrieved exercises. The architect must decide how to handle the size of the conversation as it grows, and the right choice depends on one fact about the situation. Which approach should the architect take?",
+ "options": [
+  {"id": "A", "t": "Estimate token counts from character counts, with a safety factor."},
+  {"id": "B", "t": "Measure real token counts and budget for the busiest realistic conversation."},
+  {"id": "C", "t": "Switch to the model with the largest context window available."},
+  {"id": "D", "t": "Drop the oldest turns once the conversation nears the limit."}
+ ],
+ "worlds": [
+  {"name": "Cost balloons in long chats", "fact": "The monthly bill is far above forecast. Chats that start small carry many times more tokens by turn 30, and every call resends all of it.",
+   "winner": "B",
+   "why": "Real counts in the usage field show how tokens grow per turn. With those measured, the team can budget for the longest realistic chat and see the cost before the bill.",
+   "losers": {
+    "A": "A character-based guess hides the growth that caused the surprise and may be off by a wide margin.",
+    "C": "A bigger window raises the ceiling but does nothing to the cost of resending a growing history.",
+    "D": "Dropping turns cuts cost but quietly loses what the learner said earlier, with no one deciding what to keep."
+   }},
+  {"name": "A request too big for any window", "fact": "A measured request is 1.4 times the current window, even after trimming the exercises. The textbook chapter must be read as one piece, and a larger window would hold it with room for the reply.",
+   "winner": "C",
+   "why": "The measured peak does not fit and cannot be reduced without losing the whole-chapter view. Moving to a model with a bigger window, with the reply's room included, is the fix.",
+   "losers": {
+    "A": "A better guess would only confirm what the measurement already shows: the request is too big.",
+    "B": "Measuring and budgeting is the right habit, but here the budget itself says the current window cannot hold the need.",
+    "D": "The chapter has to be read whole; removing the oldest parts defeats the task."
+   }},
+  {"name": "An early feasibility check", "fact": "On day one of a prototype, the team asks whether a single lesson prompt of about 2,000 characters could ever come near the window. They need a rough yes or no.",
+   "winner": "A",
+   "why": "The question is only whether the prompt is anywhere near the ceiling. A quick character-based estimate with a margin answers it without building anything.",
+   "losers": {
+    "B": "Full measurement is the right step later, but it is more work than a rough yes or no needs today.",
+    "C": "Nothing suggests the prompt is close to the window, so a bigger one solves no problem.",
+    "D": "No conversation exists yet, so there is nothing to drop."
+   }},
+  {"name": "Independent questions", "fact": "The product changes to a flashcard quiz. Each question stands alone, and the learner's progress is saved in the app's own records.",
+   "winner": "D",
+   "why": "Old turns carry nothing the next question needs, because progress lives elsewhere. Dropping the oldest turns keeps calls small at no real loss.",
+   "losers": {
+    "A": "Estimating is still unneeded effort when nothing builds up, and it would be least accurate.",
+    "B": "A peak budget is still good practice, but the real fix is simply not keeping stale turns.",
+    "C": "A larger window pays for space that no longer holds anything useful."
+   }}
+ ],
+ "signals": [
+  "“the bill is much higher than forecast”",
+  "“the answer stops mid-sentence” or a context-window stop reason",
+  "“rejected as too large” (tokens or bytes)",
+  "a launch in a new language, estimated from the old one",
+  "“it worked in testing” with short chats"
+ ],
+ "remember": "Treat the window as a ceiling. Measure real tokens, budget the busiest realistic conversation plus the reply and a margin, and choose a bigger window or deliberate trimming only after the measurement says so.",
+ "practice": [
+  {
+   "stem": "A legal-aid charity's summariser sends case files to Claude and receives reports. Reports often end mid-sentence, and the response shows a context-window-exceeded stop reason. The team measured the inputs and found they use about 97 percent of the window, leaving little room for the reply. What should the architect change?",
+   "select": 1,
+   "options": [
+    "Retry the same request, since a cut-off is likely a temporary fault.",
+    "Split each file into smaller uploads, because the request was too many bytes.",
+    "Budget room for the reply, by trimming the input or moving to a larger window.",
+    "Add a line to the prompt asking the model to finish its sentences."
+   ],
+   "key": [2],
+   "why": "The deciding fact: the request fits but leaves almost no room for output, so the reply hits the ceiling. The budget must include the reply.",
+   "traps": [
+    "Works for temporary faults, but the same sizes will cut off again.",
+    "Works for a request rejected as too large, but this one was accepted and ran.",
+    null,
+    "Works for style, but the model cannot write past the ceiling."
+   ]
+  },
+  {
+   "stem": "A meal-kit company's English chat assistant averages 3,000 tokens per conversation. It is about to launch in Thai. The planner proposes the same token budget, scaled by character counts. Thai text is tokenised differently. What should the architect do before sizing the launch?",
+   "select": 1,
+   "options": [
+    "Run real Thai conversations through token counting and size from the measured numbers.",
+    "Keep the English budget and add a margin to cover the likely difference.",
+    "Choose the largest window available so that tokenisation no longer matters.",
+    "Cap Thai conversations at the English average and drop older turns beyond it."
+   ],
+   "key": [0],
+   "why": "The deciding fact: a new language tokenises differently, so character ratios from English may be well off. Measure real samples instead.",
+   "traps": [
+    null,
+    "Works when languages behave alike, but here the gap is unknown, so a margin is a guess.",
+    "Works to avoid rejections, but cost per call still follows the real token count.",
+    "Works to limit size, but it would truncate Thai chats for a reason nobody has measured."
+   ]
+  },
+  {
+   "stem": "A fitness app's coaching chat has grown. By turn 30, calls carry about eight times the tokens of turn 1, and finance is surprised by the bill. The team wants to see growth early and avoid rejected requests. Which two practices fit best?",
+   "select": 2,
+   "options": [
+    "Switch to the largest window available so that history never needs managing.",
+    "Read the usage field on each response to track real token growth per turn.",
+    "Estimate cost from the average message length measured at launch.",
+    "Count the next request's tokens before sending and compare with a set budget.",
+    "Delete the oldest turns after turn ten without telling anyone."
+   ],
+   "key": [1, 3],
+   "why": "The deciding facts: growth is silent, and the team wants early sight. The usage field shows actual growth, and pre-send counting checks each request against a budget.",
+   "traps": [
+    "Works for headroom, but cost still rises with each resent turn.",
+    null,
+    "Works as a first guess, but average launch-day messages miss how history grows.",
+    null,
+    "Works to cut size, but silent deletion drops context nobody chose to lose."
+   ]
+  }
+ ]
+}
