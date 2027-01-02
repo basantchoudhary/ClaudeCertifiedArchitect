@@ -142,7 +142,7 @@ def build_module(traps: dict) -> None:
 def build_hub() -> None:
     mods = [
         ("Module-1/", "Module 1 · Claude Platform & Solution Design", "Four decisions before you build: who owns the work, which pattern, which reference architecture, which entry point. 11 lessons, decoded.", True),
-        (None, "Module 2 · Enterprise Integration & Production", "Next in the course. Not yet studied here.", False),
+        ("Module-2/", "Module 2 · Enterprise Integration & Production", "Evals, production cost and reliability, sizing, integration, A/B testing. Mind map, diagrams, traps and practice questions.", True),
         (None, "Module 3 · Responsible AI, Safety & Risk", "Not yet studied here.", False),
         (None, "Module 4 · Stakeholder Engagement, Lifecycle & Go-to-Market", "Not yet studied here.", False),
         (None, "Module 5 · Team Enablement & Operational Productivity", "Not yet studied here.", False),
